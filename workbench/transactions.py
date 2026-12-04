@@ -7,7 +7,7 @@ from pathlib import Path
 import uuid
 
 from .storage import Conflict, file_value, inverse, safe_parent, snapshot, write_value
-from .planner import read_json
+from .planner import read_json, scoped_state
 
 
 def save(path, data):
@@ -38,7 +38,7 @@ def apply(plan, directory, fail_after=None):
         raise Conflict('incomplete transaction: run recover --apply first')
     on_disk = read_json(directory / 'state.json', None)
     # A preview is never permission to apply a now-stale plan.
-    if on_disk is not None and on_disk != plan.previous:
+    if on_disk is not None and scoped_state(on_disk) != plan.previous:
         raise Conflict('installation state changed while planning; re-plan')
     for op in plan.operations:
         if snapshot(Path(op['path']), tree=True) != op['before']:
@@ -55,8 +55,11 @@ def apply(plan, directory, fail_after=None):
     path = directory / 'transactions' / f'{txid}.json'
     next_state = dict(plan.next)
     next_state['history'] = plan.previous.get('history', []) + [txid]
+    # Shared client settings can contain credentials. Persist only scoped deltas.
+    journal_ops = [{k: v for k, v in op.items() if k not in {'before', 'after'}}
+                   if 'settings_changes' in op else op for op in plan.operations]
     journal = {'schema': 1, 'id': txid, 'status': 'pending', 'previous': plan.previous,
-               'next': next_state, 'operations': plan.operations}
+               'next': next_state, 'operations': journal_ops}
     save(path, journal)  # All preimages durable before the first destination changes.
     try:
         for i, op in enumerate(plan.operations, 1):

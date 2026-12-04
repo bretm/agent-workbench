@@ -8,7 +8,7 @@ import subprocess
 import sys
 
 from .planner import (Conflict, alternate_skill_roots, empty_state, harness_root,
-                      installation, pack, read_json, removal, select_harnesses, validate)
+                      installation, pack, read_json, removal, scoped_state, select_harnesses, validate)
 from .storage import decode, digest, matches, snapshot
 from .transactions import apply, locked, pending, recovery_plan, restore
 from .reset import inventory, reset_installation, reset_health
@@ -49,6 +49,10 @@ def parser():
         mode.add_argument('--dry-run', action='store_true', help='Explicit read-only preview (default)')
         sub.add_argument('--diff', action='store_true', help='Show content diffs for planned regular-file changes (may include existing private instructions)')
         sub.add_argument('--root', type=Path, help='discover only: candidate parent; default HOME/git')
+        if name in {'install', 'update'}:
+            vinge = sub.add_mutually_exclusive_group()
+            vinge.add_argument('--vinge-url', default=argparse.SUPPRESS, help='Enable Vinge MCP at the private HTTPS /mcp endpoint for selected clients')
+            vinge.add_argument('--no-vinge', dest='vinge_url', action='store_const', const=None, default=argparse.SUPPRESS, help='Remove the selected clients’ managed Vinge entries')
         if name == 'reset-workflow':
             sub.add_argument('--inventory', action='store_true', help='Print local review JSON (read-only); redirect stdout to a local file')
     return p
@@ -58,7 +62,7 @@ def load_state(directory):
     state = read_json(directory / 'state.json', empty_state())
     if state.get('schema') != 1:
         raise Conflict('unsupported installation state schema')
-    return state
+    return scoped_state(state)
 
 
 def confirmed(args):
@@ -75,8 +79,8 @@ def local_config(args):
     if args.config and not args.config.expanduser().is_file():
         raise Conflict(f'{args.config}: local configuration file does not exist')
     config = read_json(args.config.expanduser().resolve(), {}) if args.config else {}
-    if not isinstance(config, dict) or set(config) - {'harnesses', 'homes', 'repositories', 'migrations', 'workflow_reset'}:
-        raise Conflict('local configuration must be an object with harnesses/homes/repositories/migrations/workflow_reset')
+    if not isinstance(config, dict) or set(config) - {'harnesses', 'homes', 'repositories', 'migrations', 'workflow_reset', 'vinge_url'}:
+        raise Conflict('local configuration must be an object with harnesses/homes/repositories/migrations/workflow_reset/vinge_url')
     if 'harnesses' in config and not config['harnesses']:
         raise Conflict('select at least one harness; an empty harness list does not mean all')
     seen = set()
@@ -88,7 +92,16 @@ def local_config(args):
         if m['path'] in seen:
             raise Conflict('duplicate migration path')
         seen.add(m['path'])
+    if hasattr(args, 'vinge_url'):
+        config['vinge_url'] = args.vinge_url
     return config
+
+
+def owned_setting_lines(value):
+    if value is None:
+        return []
+    text = value if isinstance(value, str) else json.dumps(value, indent=2)
+    return (text + '\n').splitlines(True)
 
 
 def discover(args, home, source):
@@ -226,6 +239,13 @@ def run(args):
             print(message)
     if args.diff:
         for op in plan.operations:
+            if 'settings_changes' in op:
+                for change in op['settings_changes']:
+                    diff = difflib.unified_diff(
+                        owned_setting_lines(change['before']), owned_setting_lines(change['after']),
+                        fromfile=op['path'] + ' (owned before)', tofile=op['path'] + ' (owned planned)')
+                    print(''.join(diff), end='')
+                continue
             if op['after']['kind'] != 'file':
                 continue
             before_text = decode(op['before']) if op['before']['kind'] == 'file' else ''

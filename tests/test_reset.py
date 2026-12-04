@@ -260,6 +260,26 @@ class ResetTests(unittest.TestCase):
         p.write_text('model = "keep-model"\n[plugins."example@fixture"]\nenabled = true\n[mcp_servers.keep]\nurl = "https://example.invalid"\n')
         return p, skill
 
+    def test_plugin_controls_and_vinge_share_redacted_settings_journal(self):
+        self.legacy()
+        path, _ = self.plugin()
+        path.write_text(path.read_text().replace('keep-model', 'fixture-private-model'))
+        original = path.read_text()
+        config = self.review()
+        data = json.loads(config.read_text())
+        data['vinge_url'] = 'https://fixture.example/mcp'
+        config.write_text(json.dumps(data))
+        code, output = self.cli('reset-workflow', '--config', config, '--apply')
+        self.assertEqual(code, 0, output)
+        journal = next((self.state / 'transactions').glob('*.json'))
+        operation = next(op for op in json.loads(journal.read_text())['operations'] if op['path'] == str(path))
+        self.assertNotIn('before', operation)
+        self.assertEqual([c['format'] for c in operation['settings_changes']], ['toml-section', 'toml'])
+        for command in ['uninstall', 'rollback', 'rollback']:
+            code, output = self.cli(command, '--apply')
+            self.assertEqual(code, 0, output)
+        self.assertEqual(path.read_text(), original)
+
     def test_verified_plugin_control_preserves_settings_updates_and_removal(self):
         self.legacy()
         p, skill = self.plugin()

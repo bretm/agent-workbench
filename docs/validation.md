@@ -2,6 +2,20 @@
 
 Dated entries describe checks and policy at the time; they are not current workflow instructions. Use the [work-record policy](../reference/work-records.md) and source skills for current issue and prompt maintenance.
 
+## Vinge workstation MCP
+
+Checked 2026-12-04 on Linux. The installer configured three real clients in disposable profiles. A loopback HTTPS endpoint using a temporary certificate authority required a randomly generated fixture bearer for discovery and returned a recognizable pool status from `list_pools`. The Claude Code and Antigravity runs used local model fixtures to trigger the tool call and observe its result.
+
+| Client | Observed MCP result | Existing client behavior checked |
+| --- | --- | --- |
+| Codex 0.174.0 | App-server discovered `list_pools` and returned the fixture status through `mcpServer/tool/call` | All nine user skills and six system skills enabled, zero discovery errors |
+| Claude Code 2.1.332 | Expanded the header reference, discovered the tool and returned the status to the model fixture | Nine user skills, 31 bundled skills and one built-in plugin skill |
+| Antigravity CLI 1.5.24 | Discovered the tool through the installed stdio bridge and returned the status through `call_mcp_tool` | Nine workbench skills listed and the installed read permission visible |
+
+A repeat with a copied 1.5.23 executable also passed authenticated discovery and status. For disposable Antigravity probes, copy the executable into the temporary directory and select that copy on PATH. Its updater can replace the executable it launched even when all client settings use a temporary home.
+
+Antigravity 1.5.23's direct HTTP configuration failed the fixture's bearer check for both tested environment substitution forms. The bridge reads the bearer when the client starts it. Installer regression tests exercise scoped updates, rollback, interrupted apply, drift, uninstall and credential exclusion from workbench artifacts. Live AVL acceptance is tracked in [Vinge #35](https://github.com/bretm/vinge/issues/35).
+
 ## Unified spec workflow and client reverification
 
 Checked 2026-11-19. Retired the Warp-derived `write-product-spec` and `write-tech-spec` skills (and `reference/WARP-COMMON-SKILLS-LICENSE.txt`) and replaced them with the original `write-spec` skill, updated `agreements/working.md` to keep open-ended discussion read-only until explicit action is requested, sharpened `skills/grilling/SKILL.md` for scope and verification boundaries, and separated bounded implementation from high-effort planning/spec design in `reference/models.md`.

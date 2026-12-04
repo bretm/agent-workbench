@@ -1,9 +1,15 @@
 {
   "schema": 1,
   "executable": "codex",
-  "verified_version": "0.170.0",
+  "verified_version": "0.174.0",
   "home_directory": ".codex",
   "home_environment": "CODEX_HOME",
+  "vinge_mcp": {
+    "format": "toml",
+    "settings_file": "config.toml",
+    "location": "harness",
+    "transport": "bearer-env"
+  },
   "instruction_file": "AGENTS.md",
   "skill_directory": ".agents/skills",
   "alternate_skill_directory": "skills",
