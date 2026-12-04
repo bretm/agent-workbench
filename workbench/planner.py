@@ -130,11 +130,22 @@ def validate(source):
     for rel in ['LICENSE', manifest['agreements'], *['reference/' + x for x in manifest['references']]]:
         if not (source / rel).is_file():
             raise Conflict(f'missing canonical content {rel}')
-    for rel in ['runtime/awb-local.py', 'runtime/vinge-mcp.py', 'workbench/__init__.py', 'workbench/context.py', 'workbench/model_guidance.py']:
+    runtime = runtime_files(source, manifest) + ['workbench/__init__.py', 'workbench/context.py', 'workbench/model_guidance.py']
+    for rel in runtime:
         path = source / rel
         if path.is_symlink() or not path.is_file():
             raise Conflict(f'missing or linked private runtime: {rel}')
     return manifest
+
+
+def runtime_files(source, manifest):
+    scripts = ['runtime/awb-local.py']
+    for name in manifest['harnesses']:
+        adapter = read_json(source / 'adapters' / f'{name}.json')
+        if (adapter.get('vinge_mcp') or {}).get('transport') == 'stdio':
+            scripts.append('runtime/vinge-mcp.py')
+            break
+    return scripts
 
 
 def pack(source, manifest):
@@ -153,8 +164,8 @@ def pack(source, manifest):
     files['workbench.json'] = (source / 'workbench.json').read_text()
     for harness in manifest['harnesses']:
         files[f'adapters/{harness}.json'] = (source / 'adapters' / f'{harness}.json').read_text()
-    for name in ['awb-local.py', 'vinge-mcp.py']:
-        files['runtime/' + name] = (source / 'runtime' / name).read_text()
+    for rel in runtime_files(source, manifest):
+        files[rel] = (source / rel).read_text()
     for name in ['__init__.py', 'context.py', 'model_guidance.py']:
         files['runtime/workbench/' + name] = (source / 'workbench' / name).read_text()
     return files
