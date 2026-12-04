@@ -56,6 +56,27 @@ Antigravity install and update also add `read_file(<user-home>/.agents)` to `per
 
 Updates keep the recorded assistants and projects. Add new targets explicitly. Removing a target from configuration does not uninstall it; removal currently applies to the full installation.
 
+## Connect selected assistants to Vinge
+
+Use the full private HTTPS endpoint, including `/mcp`. For an existing installation, run the following commands with your endpoint. For a fresh installation, use `install` in place of `update`. Add a repeated `--harness NAME` option to limit the change to particular assistants.
+
+```sh
+python3 awb.py update --vinge-url https://vinge.example.net/mcp
+python3 awb.py update --vinge-url https://vinge.example.net/mcp --apply
+python3 awb.py check
+```
+
+Launch a new client from an environment that already supplies the Vinge CLI's `VINGE_OPERATOR_TOKEN`. The installer needs only the endpoint. Codex reads the bearer from the named environment variable. Claude Code expands the environment reference in its authorization header. Antigravity starts the workbench's Python bridge, which reads the inherited variable and forwards MCP messages to Vinge over verified HTTPS. Use tool discovery and call `list_pools` for a read-only connection check.
+
+Updates remember the URL for each configured assistant. To change it, preview and apply another `update --vinge-url`. A local installer configuration can also set `"vinge_url": "https://vinge.example.net/mcp"`. To disconnect, remove that setting from any config you reuse, then run the following commands.
+
+```sh
+python3 awb.py update --no-vinge
+python3 awb.py update --no-vinge --apply
+```
+
+An existing user-owned server named `vinge` blocks installation. An edit to an owned Vinge entry blocks removal or replacement until you reconcile the entry. The installer journals the owned entry and preserves other servers and client settings through update, rollback and uninstall.
+
 ## Private personal context
 
 Run `python3 awb.py context setup` to save personal facts and preferences outside repositories. The default is `~/.agents/agent-workbench/`; `--context-dir` or `AWB_CONTEXT_DIR` selects another location. Installation records that root and places its pointer and bundled helper command in supported clients’ instructions. Updates retain the recorded root unless overridden; explicit flags, then the environment, take precedence. Context is user-owned and survives update, rollback, and uninstall. See [private context](../reference/private-context.md) and [model guidance](model-guidance.md).
@@ -128,7 +149,7 @@ Each installed path has a state entry with its type, expected bytes/link or mana
 
 Regular instruction files receive one delimited section. The installer does not replace unrelated content or adopt an existing section marker. It refuses linked instruction files except for an existing project compatibility link to that project's `AGENTS.md`, which is used without adoption. Existing Claude imports are likewise used without ownership. For wholly owned files and links, pre-existing destinations are conflicts even when byte-identical; only explicitly selected exact-link migrations allow replacement. JSON permission settings use the per-rule ownership described below.
 
-Owned section drift blocks updates/removal; outside edits are allowed and preserved, including edits incorporated into a subsequent update. Owned files and links require exact expected content and permissions. Broken links are inspected without following them. Symlinked destination parents are rejected so selecting one target cannot silently write through another. Authentication files and model defaults remain unchanged. Ordinary installation changes settings only for the adapter's declared read grants; workflow reset also adds verified skill-visibility controls.
+Owned section drift blocks updates/removal; outside edits are allowed and preserved, including edits incorporated into a subsequent update. Owned files and links require exact expected content and permissions. Broken links are inspected without following them. Symlinked destination parents are rejected so selecting one target cannot silently write through another. Authentication files and model defaults remain unchanged. Ordinary installation manages the adapter's declared read grants and any Vinge connection you select. Workflow reset can also add verified skill-visibility controls.
 
 Antigravity permission ownership covers only allow-list rules the installer adds. An identical pre-existing grant remains unowned and is left byte-for-byte unchanged. Updates and checks tolerate unrelated settings edits and client JSON reformatting. Removing or duplicating an owned rule blocks update and uninstall as drift. Rollback, recovery and uninstall remove only owned grants and preserve later settings and unrelated permissions. With no later edits, removal restores the exact original file or removes the newly created file. Permission diffs show only managed rules; private settings are backed up in the existing private transaction journal.
 
@@ -140,7 +161,7 @@ Project facts are generated JSON, kept separate from shared behavior. A conflict
 
 Reset instruction files use managed sections with an initial retired preimage. Updates preserve outside edits; removal restores the old prose alongside those edits. If the old instruction was a symlink, later outside edits block restoration rather than being discarded. Plugin visibility uses comment-delimited managed TOML; checks and rollback preserve unrelated setting text. Reset diffs expose only the owned configuration section.
 
-Before applying, all conflicts and prerequisites must be resolved. Every destination is checked against the preview preimage again. Mutations acquire an exclusive nonblocking local lock. A journal stores **all** preimages and postimages before the first destination change; it is also the backup. Journals/state use mode 0600, with a newly created state root mode 0700. Instruction permissions are preserved.
+Before applying, all conflicts and prerequisites must be resolved. Every destination is checked against the preview preimage again. Mutations acquire an exclusive nonblocking local lock. Before the first destination change, a journal records the information needed to reverse each operation. For Vinge entries and managed Codex skill controls it records the owned changes. Other operations retain the prior and planned content. Journals/state use mode 0600, with a newly created state root mode 0700. Instruction permissions are preserved.
 
 Each file or link replacement uses a temporary sibling and atomic rename; regular writes and containing directories are synced. Rollback, recovery and uninstall use their local journal/state and do not require a healthy canonical content pack or an installed agent. A transaction can still fail between destinations. Its journal stays pending and blocks new installs, updates and uninstall. `recover` previews the inverse and `recover --apply` reverses it, restoring the prior state.
 

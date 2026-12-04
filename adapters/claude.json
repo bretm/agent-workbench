@@ -1,9 +1,15 @@
 {
   "schema": 1,
   "executable": "claude",
-  "verified_version": "2.1.322",
+  "verified_version": "2.1.332",
   "home_directory": ".claude",
   "home_environment": "CLAUDE_CONFIG_DIR",
+  "vinge_mcp": {
+    "format": "json",
+    "settings_file": ".claude.json",
+    "location": "claude-user",
+    "transport": "header-env"
+  },
   "instruction_file": "CLAUDE.md",
   "skill_directory": "skills",
   "alternate_skill_directory": null,

@@ -193,6 +193,53 @@ def digest(files):
     return h.hexdigest()
 
 
+def settings_text(value):
+    return '' if value['kind'] == 'absent' else decode(value)
+
+
+def toml_origin(value):
+    """Remember the whitespace we append without retaining the user's settings."""
+    text = settings_text(value)
+    return {'absent': value['kind'] == 'absent',
+            'padding': '\n\n' if text and not text.endswith('\n\n') else ''}
+
+
+def settings_value(current, change, *, reverse=False):
+    """Apply one owned setting against live bytes; the journal stores only this delta."""
+    old, new = ('after', 'before') if reverse else ('before', 'after')
+    text = settings_text(current)
+    before, after = change[old], change[new]
+    if change['format'] == 'toml-section':
+        found = block(text, 'toml-section')
+    else:
+        from .vinge_config import read_entry
+        found = read_entry(change['format'], text)
+    if found == after:
+        return current  # Recovery may encounter an unapplied or already reverted change.
+    if found != before:
+        raise Conflict('managed client setting changed since transaction')
+    if change['format'] == 'toml-section':
+        if after is None:
+            owned = change['padding'] + found + '\n'
+            if owned in text:
+                text = text.replace(owned, '', 1)
+            else:
+                text = replace_block(text, found, None)
+        else:
+            text = replace_block(text, found, after)
+    else:
+        from .vinge_config import replace_entry
+        text = replace_entry(change['format'], text, after, keep_empty=change.get('keep_empty', False))
+    if change[new + '_absent'] and not text.strip():
+        return {'kind': 'absent'}
+    if change['format'] == 'json' and json.loads(text or '{}') == {}:
+        if change[new + '_absent']:
+            return {'kind': 'absent'}
+        if change.get(new + '_empty'):
+            text = ''
+    return file_value(text, current.get('mode', change['mode']))
+
+
 def matches(path, entry):
     current = snapshot(path, tree=entry['type'] == 'tree')
     if entry['type'] == 'json-permissions':
@@ -206,6 +253,10 @@ def inverse(op):
     """Restore changed bytes only; preserve edits outside a managed section."""
     path = Path(op['path'])
     current = snapshot(path, tree=True)
+    if 'settings_changes' in op:
+        for change in reversed(op['settings_changes']):
+            current = settings_value(current, change, reverse=True)
+        return current
     if current == op['before']:
         return current  # Mutation was not reached, or already recovered.
     if op['type'] == 'json-permissions':

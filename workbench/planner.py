@@ -6,9 +6,11 @@ import re
 import shutil
 import shlex
 import subprocess
+from urllib.parse import urlsplit
 
 from .storage import (Conflict, SECTION_TYPES, block, decode, digest, file_value, matches,
-                      permission_data, permission_value, replace_block, section, snapshot)
+                      permission_data, permission_value, replace_block, section, settings_text, settings_value, snapshot, toml_origin)
+from .vinge_config import destination, desired, read_entry, validate_adapter
 
 
 def read_json(path, default=None):
@@ -100,6 +102,7 @@ def validate(source):
         paths += adapter['shadow_files'] + adapter['project_shadow_files'] + adapter['project_skill_directories']
         paths += [adapter[k] for k in ['project_bridge', 'alternate_skill_directory'] if adapter[k]]
         paths += adapter.get('additional_skill_directories', [])
+        validate_adapter(adapter)
         read_permissions = adapter.get('read_permissions')
         if read_permissions is not None:
             if (not isinstance(read_permissions, dict)
@@ -127,7 +130,7 @@ def validate(source):
     for rel in ['LICENSE', manifest['agreements'], *['reference/' + x for x in manifest['references']]]:
         if not (source / rel).is_file():
             raise Conflict(f'missing canonical content {rel}')
-    for rel in ['runtime/awb-local.py', 'workbench/__init__.py', 'workbench/context.py', 'workbench/model_guidance.py']:
+    for rel in ['runtime/awb-local.py', 'runtime/vinge-mcp.py', 'workbench/__init__.py', 'workbench/context.py', 'workbench/model_guidance.py']:
         path = source / rel
         if path.is_symlink() or not path.is_file():
             raise Conflict(f'missing or linked private runtime: {rel}')
@@ -150,7 +153,8 @@ def pack(source, manifest):
     files['workbench.json'] = (source / 'workbench.json').read_text()
     for harness in manifest['harnesses']:
         files[f'adapters/{harness}.json'] = (source / 'adapters' / f'{harness}.json').read_text()
-    files['runtime/awb-local.py'] = (source / 'runtime/awb-local.py').read_text()
+    for name in ['awb-local.py', 'vinge-mcp.py']:
+        files['runtime/' + name] = (source / 'runtime' / name).read_text()
     for name in ['__init__.py', 'context.py', 'model_guidance.py']:
         files['runtime/workbench/' + name] = (source / 'workbench' / name).read_text()
     return files
@@ -189,6 +193,27 @@ def require_repo(path):
     return path
 
 
+def validate_vinge_url(url):
+    error = 'Vinge requires an HTTPS URL ending in /mcp with no credentials, query or fragment'
+    if not isinstance(url, str) or not re.fullmatch(r'https://(?:[A-Za-z0-9.-]+|\[[A-Fa-f0-9:.]+\])(?::[0-9]+)?/mcp', url):
+        raise Conflict(error)
+    try:
+        endpoint = urlsplit(url)
+        if not endpoint.hostname or endpoint.port == 0:
+            raise Conflict(error)
+    except ValueError:
+        raise Conflict(error) from None
+
+
+def scoped_state(state):
+    """Upgrade legacy reset records before a new journal copies them."""
+    for key, entry in list(state['entries'].items()):
+        if entry['type'] == 'toml-section' and 'original' in entry:
+            state['entries'][key] = {'type': 'toml-section', 'block': entry['block'],
+                                     'origin': toml_origin(entry['original'])}
+    return state
+
+
 class Plan:
     def __init__(self, state):
         self.previous = state
@@ -207,6 +232,10 @@ class Plan:
         """Coalesce reset and installation of one path into one reversible operation."""
         prior = next((x for x in self.operations if x['path'] == op['path']), None)
         if prior:
+            if 'settings_changes' in op or 'settings_changes' in prior:
+                if not ('settings_changes' in op and 'settings_changes' in prior):
+                    raise Conflict(f'{op["path"]}: overlapping client settings and whole-file operations')
+                op['settings_changes'] = prior['settings_changes'] + op['settings_changes']
             op['before'] = prior['before']
             self.operations.remove(prior)
         if op['before']['kind'] == 'tree' or op['after']['kind'] == 'tree':
@@ -221,6 +250,14 @@ class Plan:
         entry = self.next['entries'].get(key)
         if entry and key not in self.overlay and not matches(path, entry):
             raise Conflict(f'{path}: locally modified managed content')
+        if kind == 'toml-section':
+            if entry and entry['type'] != kind:
+                raise Conflict(f'{path}: overlapping configuration ownership')
+            if not entry and block(settings_text(current), kind) is not None:
+                raise Conflict(f'{path}: unowned managed markers; refusing adoption')
+            origin = entry['origin'] if entry else toml_origin(current)
+            self.set_block(path, entry, managed, origin)
+            return
         if kind in SECTION_TYPES:
             if current['kind'] not in {'absent', 'file'}:
                 raise Conflict(f'{path}: refusing to modify linked instruction file')
@@ -252,6 +289,75 @@ class Plan:
         if migration:
             action = 'replace explicitly selected link'
         self.messages.append(f'{action.upper()} {path}' + (f' -> {value["target"]}' if value['kind'] == 'link' else ''))
+
+    def setting(self, path, change):
+        current = self.current(path)
+        change.update(before_absent=current['kind'] == 'absent',
+                      before_empty=current['kind'] == 'file' and not current['data'],
+                      mode=current.get('mode', 0o600))
+        after = settings_value(current, change)
+        if after != current:
+            self.operation({'path': str(path), 'type': 'client-settings', 'before': current,
+                            'after': after, 'settings_changes': [change]})
+
+    def set_block(self, path, entry, managed, origin):
+        old = entry['block'] if entry else None
+        self.setting(path, {'format': 'toml-section', 'before': old, 'after': managed,
+                            'padding': origin['padding'], 'after_absent': managed is None and origin['absent']})
+        if managed is not None:
+            self.next['entries'][str(path)] = {'type': 'toml-section', 'block': managed, 'origin': origin}
+        self.messages.append(f'{"OK" if old == managed else "UPDATE skill controls"} {path}')
+
+    def configure_vinge(self, name, adapter, home, root, release, config):
+        previous = self.next.get('vinge', {}).get(name)
+        url = config.get('vinge_url', previous['url'] if previous else None)
+        if url is None:
+            if previous:
+                self.remove_vinge(name, previous)
+            return
+        validate_vinge_url(url)
+        if not adapter.get('vinge_mcp'):
+            raise Conflict(f'{name}: adapter does not support Vinge MCP')
+        path = destination(adapter, home, root)
+        if previous and 'vinge_url' not in config and self.previous.get('homes', {}).get(name) == str(root):
+            # Claude can select a different global file when only its environment changes.
+            path = Path(previous['path'])
+        if previous and Path(previous['path']) != path:
+            self.remove_vinge(name, previous)
+            previous = None
+        owner = self.next['entries'].get(str(path))
+        if owner and owner['type'] != 'toml-section':
+            raise Conflict(f'{path}: overlaps another managed path')
+        fmt = adapter['vinge_mcp']['format']
+        current = self.current(path)
+        text = settings_text(current)
+        found = read_entry(fmt, text)
+        old = previous['entry'] if previous else None
+        if found != old:
+            raise Conflict(f'{path}: Vinge entry is unowned or has been edited')
+        new = desired(adapter, url, release)
+        keep_empty = previous['keep_empty'] if previous else (
+            fmt == 'json' and bool(text.strip()) and 'mcpServers' in json.loads(text))
+        self.setting(path, {'format': fmt, 'before': old, 'after': new,
+                            'after_absent': False, 'keep_empty': keep_empty})
+        self.next.setdefault('vinge', {})[name] = {
+            'path': str(path), 'format': fmt, 'url': url, 'entry': new,
+            'created': previous['created'] if previous else current['kind'] == 'absent',
+            'empty_file': previous.get('empty_file', False) if previous else current['kind'] == 'file' and not text,
+            'keep_empty': keep_empty}
+        self.messages.append(f'{"OK" if old == new else "CONFIGURE"} {path}: Vinge MCP {url}')
+
+    def remove_vinge(self, name, record):
+        path = Path(record['path'])
+        if read_entry(record['format'], settings_text(self.current(path))) != record['entry']:
+            raise Conflict(f'{path}: locally modified Vinge entry')
+        self.setting(path, {'format': record['format'], 'before': record['entry'], 'after': None,
+                            'after_absent': record['created'], 'after_empty': record.get('empty_file', False),
+                            'keep_empty': record['keep_empty']})
+        del self.next['vinge'][name]
+        if not self.next['vinge']:
+            del self.next['vinge']
+        self.messages.append(f'REMOVE Vinge MCP from {path}')
 
     def retire(self, path, target):
         path = Path(path)
@@ -310,6 +416,11 @@ def installation(source, home, state_dir, state, config, harnesses, repos, homes
             if not matches(Path(key), entry):
                 raise Conflict(f'{key}: managed content drift')
         plan.attempt(verify_owned)
+    for record in state.get('vinge', {}).values():
+        def verify_vinge(record=record):
+            if read_entry(record['format'], settings_text(snapshot(Path(record['path'])))) != record['entry']:
+                raise Conflict(f'{record["path"]}: locally modified Vinge entry')
+        plan.attempt(verify_vinge)
     selected = select_harnesses(source, manifest, harnesses, config, state)
     if not (harnesses or config.get('harnesses') or state['harnesses']):
         plan.messages.append('DETECTED installed clients: ' + ', '.join(selected))
@@ -385,6 +496,7 @@ def installation(source, home, state_dir, state, config, harnesses, repos, homes
         rules = files['agreements/working.md'] + '\nShared model reference: ' + str(release / 'reference/models.md') + '\nWork-record policy: ' + str(release / 'reference/work-records.md') + '\nRead the work-record policy when starting existing tracked work, before planning adopted work, or when making a handoff.\n'
         rules += 'Private context directory: ' + str(private_root) + '\nRead its context/INDEX.md only for relevant personal facts and preferences. Missing context stays unknown.\nPrivate context tool: python3 -B ' + shlex.quote(str(release / 'runtime/awb-local.py')) + ' context\nUse --context-dir ' + shlex.quote(str(private_root)) + ' with private tools.\n'
         plan.attempt(lambda a=a, harness_home=harness_home, rules=rules: plan.add(harness_home / a['instruction_file'], None, 'section', section(rules)))
+        plan.attempt(lambda: plan.configure_vinge(name, a, home, harness_home, release, config))
         if permissions := a.get('read_permissions'):
             grants = [f'read_file({home / directory})' for directory in permissions['user_directories']]
             plan.attempt(lambda permissions=permissions, grants=grants, harness_home=harness_home:
@@ -438,11 +550,16 @@ def installation(source, home, state_dir, state, config, harnesses, repos, homes
 def removal(state):
     from .storage import inverse
     plan = Plan(state)
+    for name, record in state.get('vinge', {}).items():
+        plan.attempt(lambda: plan.remove_vinge(name, record))
     for key, entry in reversed(list(state['entries'].items())):
         def remove(key=key, entry=entry):
             p = Path(key)
             if not matches(p, entry):
                 raise Conflict(f'{p}: drift blocks uninstall')
+            if entry['type'] == 'toml-section':
+                plan.set_block(p, entry, None, entry['origin'])
+                return
             current = snapshot(p, tree=True)
             op = {'path': key, 'type': entry['type'], 'before': entry['original'], 'after': entry['expected']}
             if entry['type'] == 'json-permissions':
