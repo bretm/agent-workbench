@@ -10,6 +10,12 @@ Keep tentative exploration in conversation or an explicitly requested planning d
 
 Read this policy when starting existing tracked work as well as when adopting work or making a handoff. Identify the execution owner and any parent from the existing records before implementation.
 
+## Environment and repository privacy
+
+Keep private infrastructure and deployment facts exclusively in infrastructure-owned repositories and records. In product, library or other non-infrastructure repositories, keep issues, PRs, comments, specs, commit messages and continuation prompts free of real private domains, IP or network addresses, internal host, service or cluster names, topology, deployment inventory, infrastructure repository references, live deployment logs, personal workstation paths and confidential matching rules.
+
+Record portable verification evidence (such as automated tests, CI runs and synthetic reproductions) in the product repository's issues and PRs. Record live deployment verification, real environment targets and site-specific rollout evidence in the infrastructure repository's records instead. When a live rollout exposes a bug in a product repository, file or update the product issue with a sanitized, synthetic reproduction rather than quoting private deployment output.
+
 ## Current issue bodies
 
 An issue body is the current actionable plan. Edit or replace obsolete content when facts change; do not prepend a new “current” section above historical status, superseded prerequisites, duplicate instructions or obsolete prompts. Remove stale content wherever it appears in the body, including collapsed sections. Preserve consequential decisions and evidence through appropriate links, not competing instructions.
@@ -19,7 +25,7 @@ An issue body is the current actionable plan. Edit or replace obsolete content w
 - **Instructions:** reference shared project instructions for ordinary build, validation, preservation, publication and closeout procedures. Include task-specific exceptions, consequential constraints and required acceptance checks that those instructions do not already cover. Prompts point to authoritative records and evidence rather than repeat their bodies or general procedures.
 - **Comments:** use them for significant decisions or new evidence worth retaining, with the reason or consequence. Update the body when that changes the plan. Do not routinely copy previous bodies into comments or post repetitive progress logs. Comments must not be required to discover the current plan.
 
-Before publishing an update, apply this practical review: a fresh reader must be able to identify what remains, what blocks it, and what finishes it without reading historical updates. Preserve explicit user direction, acceptance requirements and meaningful uncertainty while removing repetition.
+Before publishing an issue update, PR, comment or continuation prompt, apply this practical review: a fresh reader must be able to identify what remains, what blocks it, and what finishes it without reading historical updates, and for any non-infrastructure repository, confirm that no private infrastructure details, live deployment output or personal workstation paths leaked into the text. Preserve explicit user direction, acceptance requirements and meaningful uncertainty while removing repetition.
 
 ## Issue closeout
 

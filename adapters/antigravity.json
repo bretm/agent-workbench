@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "executable": "agy",
-  "verified_version": "1.5.24",
+  "verified_version": "1.5.25",
   "home_directory": ".gemini",
   "home_environment": null,
   "vinge_mcp": {
