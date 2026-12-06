@@ -2,6 +2,14 @@
 
 Dated entries describe checks and policy at the time; they are not current workflow instructions. Use the [work-record policy](../reference/work-records.md) and source skills for current issue and prompt maintenance.
 
+## Repository privacy guidance and Antigravity 1.5.25 reverification
+
+Checked 2026-12-06. Added always-loaded infrastructure/product repository privacy guidance to `agreements/working.md` and reinforced issue, PR, comment and continuation-prompt privacy boundaries in `reference/work-records.md` (separating portable product verification evidence from live deployment records).
+
+Reverified Codex **0.174.0**, Claude Code **2.1.332** and Antigravity CLI **1.5.25** in a temporary home and disposable Git repository using staged candidate pins and real client binaries. Installer validation, preview, install, check, uninstall and reinstall passed with zero conflicts, and all three rendered client instruction files contained the updated privacy guidance. Codex app-server `skills/list` discovered all nine workbench skills once and enabled at user scope with zero errors alongside six bundled system skills. Claude Code credential-free startup diagnostics reported nine user skills, 31 bundled skills and one builtin plugin skill before stopping for missing authentication. Antigravity's native `agy -p /skills` listed all nine workbench skills alongside seven bundled skills and `agy -p /permissions` displayed the global `read_file(<home>/.agents)` allow rule. No inference or credential changes were requested. These probes establish installer, discovery and permission-loading compatibility, not runtime instruction obedience.
+
+All **152 tests pass** with `python3 -m unittest discover -s tests -v`; `python3 awb.py validate` and `git diff --check` pass. The reviewed live update (`0` conflicts) was applied under explicit user authorization across Codex, Claude Code and Antigravity; post-update `python3 awb.py check` reports a healthy installation with zero changes and conflicts, and read-back verified the updated agreements and policy reference in all three client instruction files.
+
 ## Vinge workstation MCP
 
 Checked 2026-12-04 on Linux. The installer configured three real clients in disposable profiles. A loopback HTTPS endpoint using a temporary certificate authority required a randomly generated fixture bearer for discovery and returned a recognizable pool status from `list_pools`. The Claude Code and Antigravity runs used local model fixtures to trigger the tool call and observe its result.
