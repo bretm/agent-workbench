@@ -55,6 +55,15 @@ class Scripts(HTMLParser):
             self.active = False
 
 
+def is_concrete_model(value):
+    if not isinstance(value, dict) or not {'name', 'isOpenWeights'} <= value.keys():
+        return False
+    if isinstance(value.get('slug'), str):
+        return True
+    release = value.get('release')
+    return isinstance(value.get('id'), str) and isinstance(release, dict) and isinstance(release.get('slug'), str)
+
+
 def page_records(html):
     """Read public server-rendered records; never execute page JavaScript."""
     parser = Scripts()
@@ -82,11 +91,12 @@ def page_records(html):
             values = [values]
         # React may reference objects serialized elsewhere on this same public page.
         # Read their concrete model objects, without evaluating JS or following paths.
-        concrete = [v for v in values if isinstance(v, dict) and {'slug', 'name', 'isOpenWeights'} <= v.keys()]
+        concrete = [v for v in values if is_concrete_model(v)]
         if not concrete and match[1] == 'initialModels' and not all(isinstance(v, str) and v.startswith('$') for v in values):
             raise RefreshError('Artificial Analysis returned an invalid model list')
         for model in concrete:
-            records[model['slug']] = {**records.get(model['slug'], {}), **model}
+            key = model.get('slug') or model['id']
+            records[key] = {**records.get(key, {}), **model}
     if not records:
         raise RefreshError('No public model records found; page format may have changed')
     return list(records.values())
@@ -98,20 +108,40 @@ def number(value):
     return None
 
 
+def bounded_number(value, low, high):
+    if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) and low <= value <= high:
+        return value
+    return None
+
+
+def record_key(model):
+    return model.get('id') or model['slug']
+
+
 def normalize(raw):
     if not isinstance(raw, dict):
         raise RefreshError('Model record must be an object')
+    release = raw.get('release') or {}
+    if not isinstance(release, dict):
+        raise RefreshError(f'Invalid release metadata for {raw.get("slug") or raw.get("id")}')
+    release_slug = release.get('slug')
+    if release_slug is not None and (not isinstance(release_slug, str) or not SLUG.fullmatch(release_slug)):
+        raise RefreshError(f'Invalid release slug for {raw.get("slug") or raw.get("id")}')
     slug = raw.get('slug')
+    model_id = raw.get('id')
+    if slug is None:
+        if not isinstance(model_id, str) or not SLUG.fullmatch(model_id) or not release_slug:
+            raise RefreshError('Model record is missing a valid slug, name or creator')
+        slug = model_id
+    elif not isinstance(slug, str) or not SLUG.fullmatch(slug):
+        raise RefreshError('Model record is missing a valid slug, name or creator')
     name = raw.get('name')
     creator_info = raw.get('creator') or {}
     if not isinstance(creator_info, dict):
         raise RefreshError('Model creator must be an object')
     creator = creator_info.get('name') or raw.get('modelCreatorName')
-    if not isinstance(slug, str) or not SLUG.fullmatch(slug) or not isinstance(name, str) or not name.strip() or not isinstance(creator, str):
+    if not isinstance(name, str) or not name.strip() or not isinstance(creator, str):
         raise RefreshError('Model record is missing a valid slug, name or creator')
-    release = raw.get('release') or {}
-    if not isinstance(release, dict):
-        raise RefreshError(f'Invalid release metadata for {slug}')
     release_date = raw.get('releaseDate')
     if release_date is not None:
         try:
@@ -122,14 +152,17 @@ def normalize(raw):
     if isinstance(cost_per_task, dict):
         cost_per_task = (cost_per_task.get('cost') or {}).get('total')
     return {
-        'id': raw.get('id'), 'slug': slug, 'name': name, 'creator': creator,
-        'release': release.get('slug') or slug, 'release_date': release_date,
+        'id': model_id, 'slug': slug, 'name': name, 'creator': creator,
+        'release': release_slug or slug, 'release_date': release_date,
         'deprecated': raw.get('deprecated') is True,
         'open_weights': raw.get('isOpenWeights') is True,
         'parameters_billion': number(raw.get('parameters')),
         'active_parameters_billion': number(raw.get('inferenceParametersActiveBillions')),
         'intelligence': number(raw.get('intelligenceIndex')),
         'estimated_score': raw.get('intelligenceIndexIsEstimated') is True,
+        'omniscience': bounded_number(raw.get('omniscience'), -100, 100),
+        'omniscience_accuracy': bounded_number(raw.get('omniscienceAccuracy'), 0, 1),
+        'hallucination_rate': bounded_number(raw.get('omniscienceHallucinationRate'), 0, 1),
         'context_tokens': number(raw.get('contextWindowTokens')),
         'cost_per_task': number(cost_per_task),
         'input_price': number(raw.get('price1mInputTokens')),
@@ -205,6 +238,11 @@ def load_snapshot(path):
             for field in ('parameters_billion', 'intelligence', 'cost_per_task', 'context_tokens', 'input_price', 'output_price'):
                 if m[field] is not None and number(m[field]) is None:
                     raise ValueError(f'invalid {field}')
+            if m.get('omniscience') is not None and bounded_number(m['omniscience'], -100, 100) is None:
+                raise ValueError('invalid omniscience')
+            for field in ('omniscience_accuracy', 'hallucination_rate'):
+                if m.get(field) is not None and bounded_number(m[field], 0, 1) is None:
+                    raise ValueError(f'invalid {field}')
             if m['release_date'] is not None:
                 date.fromisoformat(m['release_date'])
         validate_coverage(models)
@@ -216,75 +254,97 @@ def load_snapshot(path):
 def refresh(cache, timeout=30, workers=4, detail_max_age=24, fetch=fetch_page, progress=None):
     now = datetime.now(timezone.utc)
     old = load_snapshot(cache) if cache.exists() else {'models': []}
-    cached = {m['slug']: m for m in old['models']}
+    cached = {record_key(m): m for m in old['models']}
+    cached_by_slug = {m['slug']: m for m in old['models']}
     # Both source pages are fetched on every online run. Detail metadata is cached.
-    summary = {m['slug']: m for m in map(normalize, fetch(LEADERBOARD_URL, timeout))}
+    summary = {record_key(m): m for m in map(normalize, fetch(LEADERBOARD_URL, timeout))}
     def detail_model(raw):
-        if not {'parameters', 'releaseDate', 'isOpenWeights', 'intelligenceIndex'} <= raw.keys():
-            raise RefreshError('Model detail schema changed; expected size, date, weights and score fields')
+        if not {'slug', 'parameters', 'releaseDate', 'isOpenWeights', 'intelligenceIndex'} <= raw.keys():
+            raise RefreshError('Model detail schema changed; expected slug, size, date, weights and score fields')
         return normalize(raw)
 
-    featured = {m['slug']: m for m in map(detail_model, fetch(MODELS_URL, timeout))}
+    featured_list = list(map(detail_model, fetch(MODELS_URL, timeout)))
+    featured = {record_key(m): m for m in featured_list}
+    featured_by_slug = {m['slug']: m for m in featured_list}
     validate_coverage(list(summary.values()))
     if len(summary) < len(cached) / 2:
         raise RefreshError('Catalog shrank by more than half; inspect source coverage before replacing the cache')
     result = dict(summary)
     pending = []
     cutoff = now - timedelta(hours=detail_max_age)
-    for slug, model in summary.items():
+    for key, model in summary.items():
+        previous = featured.get(key) or featured_by_slug.get(model['slug']) or cached.get(key) or cached_by_slug.get(model['slug'])
         if not in_scope(model):
+            if previous and model['slug'] == model.get('id') and previous.get('slug'):
+                result[key] = {**model, 'slug': previous['slug']}
             continue
-        previous = featured.get(slug) or cached.get(slug)
         checked = previous.get('detail_checked_at') if previous else None
         try:
-            fresh = checked is not None and datetime.fromisoformat(checked) >= cutoff
+            fresh = checked is not None and 'hallucination_rate' in previous and datetime.fromisoformat(checked) >= cutoff
         except (TypeError, ValueError):
             fresh = False
-        if slug in featured:
+        if key in featured or model['slug'] in featured_by_slug:
             previous['detail_checked_at'] = now.isoformat()
             fresh = True
         if fresh:
             # The catalog's fresh scores/prices take precedence over cached detail metadata.
-            result[slug] = {**previous, **{key: model[key] for key in (
+            overrides = {field: model[field] for field in (
                 'intelligence', 'estimated_score', 'input_price', 'output_price',
-                'context_tokens', 'deprecated', 'open_weights')}}
+                'context_tokens', 'deprecated', 'open_weights')}
+            for field in ('omniscience', 'cost_per_task'):
+                if model[field] is not None:
+                    overrides[field] = model[field]
+            result[key] = {**previous, **overrides}
         else:
-            pending.append(slug)
+            pending.append(key)
+    pending_set = set(pending)
+    by_release = {}
+    for key in pending:
+        by_release.setdefault(summary[key]['release'], []).append(key)
+    remaining_releases = list(by_release)
     if progress:
-        progress(f'{len(summary)} catalog records; fetching {len(pending)} detail pages ({workers} workers)')
+        progress(f'{len(summary)} catalog records; fetching {len(remaining_releases)} release detail pages for {len(pending)} models ({workers} workers)')
     errors = {}
-    remaining = list(pending)
     fetched_pages = 0
     with ThreadPoolExecutor(max_workers=workers) as executor:
-        while remaining:
-            batch, remaining = remaining[:workers], remaining[workers:]
-            jobs = {executor.submit(fetch, MODELS_URL + '/' + slug, timeout): slug for slug in batch}
+        while remaining_releases:
+            batch, remaining_releases = remaining_releases[:workers], remaining_releases[workers:]
+            jobs = {executor.submit(fetch, MODELS_URL + '/' + rel, timeout): rel for rel in batch}
             for job in as_completed(jobs):
-                slug = jobs[job]
+                rel = jobs[job]
                 fetched_pages += 1
                 try:
-                    details = {m['slug']: m for m in map(detail_model, job.result())}
-                    if slug not in details:
-                        raise RefreshError(f'Detail page does not contain {slug}')
-                    # Some detail pages embed the full catalog for their comparison picker.
-                    # Reuse it rather than fetching a separate page for every model.
-                    for key, model in details.items():
-                        if key in pending:
+                    details_list = list(map(detail_model, job.result()))
+                    details = {record_key(m): m for m in details_list}
+                    # Detail pages return all variants of a release and embed featured models.
+                    # Reuse every returned record rather than fetching a separate page for each variant.
+                    for dkey, model in details.items():
+                        if dkey in pending_set:
                             model['detail_checked_at'] = now.isoformat()
-                            result[key] = model
-                            errors.pop(key, None)
+                            result[dkey] = model
+                            errors.pop(dkey, None)
+                    for m in details_list:
+                        if m['slug'] in pending_set and 'detail_checked_at' not in result[m['slug']]:
+                            m['detail_checked_at'] = now.isoformat()
+                            result[m['slug']] = m
+                            errors.pop(m['slug'], None)
+                    for key in by_release[rel]:
+                        if 'detail_checked_at' not in result[key]:
+                            errors[key] = f'Detail page {rel} does not contain {summary[key]["name"]}'
                 except (RefreshError, OSError, ValueError, TypeError, KeyError) as exc:
-                    if 'detail_checked_at' not in result[slug]:
-                        errors[slug] = str(exc)
-            remaining = [slug for slug in remaining if 'detail_checked_at' not in result[slug]]
+                    for key in by_release[rel]:
+                        if 'detail_checked_at' not in result[key]:
+                            errors[key] = str(exc)
+            remaining_releases = [rel for rel in remaining_releases if any('detail_checked_at' not in result[k] for k in by_release[rel])]
             if progress:
-                progress(f'Fetched {fetched_pages} detail pages; {len(remaining)} models still need metadata')
+                unresolved = sum(1 for k in pending if 'detail_checked_at' not in result[k])
+                progress(f'Fetched {fetched_pages} detail pages; {unresolved} models still need metadata')
     # Save successful detail fetches for a retry, but never replace guidance after a failed fetch.
     snapshot = {'schema': 1, 'source': MODELS_URL, 'fetched_at': now.isoformat(),
                 'complete': not errors, 'models': sorted(result.values(), key=lambda m: m['slug'])}
     atomic_write(cache, json.dumps(snapshot, indent=2, ensure_ascii=False) + '\n')
     if errors:
-        raise RefreshError(f'{len(errors)} detail page(s) failed; guidance unchanged. Retry to reuse cached successes.\n' + '\n'.join(f'{slug}: {error}' for slug, error in list(errors.items())[:10]))
+        raise RefreshError(f'{len(errors)} detail page(s) failed; guidance unchanged. Retry to reuse cached successes.\n' + '\n'.join(f'{key}: {error}' for key, error in list(errors.items())[:10]))
     return snapshot
 
 
@@ -330,6 +390,10 @@ def metric(value, places=1):
     return '—' if value is None else f'{value:,.{places}f}'
 
 
+def percent(value, places=1):
+    return '—' if value is None else f'{value * 100:,.{places}f}%'
+
+
 def model_link(model):
     return f'[{cell(model["name"])}]({MODELS_URL}/{model["slug"]})'
 
@@ -358,14 +422,17 @@ def render(snapshot, machines, bits=8):
              f'This snapshot covers {len(snapshot["models"])} public leaderboard records, including {len(models)} current records from OpenAI, Anthropic, Google or open-weight creators. '
              'Models absent from that catalog are outside this snapshot.', '',
              'Use these candidates when choosing a provider or testing a local model. The Intelligence Index measures broad benchmark performance; '
-             'it does not establish coding-agent reliability, client support or account access. Evaluated settings in model names are benchmark variants, '
-             'not verified launch identifiers or supported effort settings. Keep the verified Codex pairs and session preferences above until launch evidence and task results justify changing them.', '',
+             'it does not establish coding-agent reliability, client support or account access. '
+             'AA-Omniscience (-100 to 100, higher is better) and Hallucination rate (lower is better; wrong guesses on knowledge gaps instead of abstaining) '
+             'measure factual reliability—weigh them alongside Intelligence Index when a task relies on recall, research, spec verification, or prose accuracy rather than compiler or test checks. '
+             'Evaluated settings in model names are benchmark variants, not verified launch identifiers or supported effort settings. '
+             'Keep your verified client pairs and session preferences in `context/models.json` until launch evidence and task results justify changing them.', '',
              '### Hosted provider candidates', '',
              'Each provider lists its five most recent dated releases, plus its strongest evaluated release when older. '
              'Each release uses its highest-scoring evaluated variant; missing scores remain unknown. Dates are release dates from Artificial Analysis, '
              'so a newer release can have a lower score. Estimated scores are marked with an asterisk.', '',
-             '| Provider | Evaluated model | Released | Intelligence Index | Benchmark USD/task | Input / output USD per M tokens |',
-             '|---|---|---|---:|---:|---:|']
+             '| Provider | Evaluated model | Released | Intelligence Index | AA-Omniscience | Hallucination rate | Benchmark USD/task | Input / output USD per M tokens |',
+             '|---|---|---|---:|---:|---:|---:|---:|']
     for provider in PROVIDERS:
         candidates = families([m for m in models if m['creator'] == provider and not m['open_weights']])
         dated = sorted(candidates, key=lambda m: (m['release_date'] or '', m['slug']), reverse=True)
@@ -376,7 +443,10 @@ def render(snapshot, machines, bits=8):
         for m in chosen:
             score = metric(m['intelligence']) + ('*' if m['estimated_score'] else '')
             prices = metric(m['input_price'], 2) + ' / ' + metric(m['output_price'], 2)
-            lines.append(f'| {provider} | {model_link(m)} | {m["release_date"] or "Unknown"} | {score} | {metric(m["cost_per_task"], 3)} | {prices} |')
+            lines.append(
+                f'| {provider} | {model_link(m)} | {m["release_date"] or "Unknown"} | {score} | '
+                f'{metric(m.get("omniscience"))} | {percent(m.get("hallucination_rate"))} | {metric(m["cost_per_task"], 3)} | {prices} |'
+            )
     lines += ['', 'API benchmark prices are comparison evidence. They do not estimate subscription usage or authorize paid inference. '
               'Compare the same benchmark setting when assessing a price/quality tradeoff; similarly named effort levels across providers are not equivalent.', '',
               '### Local model candidates', '',
@@ -398,11 +468,15 @@ def render(snapshot, machines, bits=8):
     local.sort(key=rank, reverse=True)
     lines += ['', f'{len(local)} release(s) meet at least one configured memory budget at {bits} bits. '
               'One evaluated variant is shown per release, ordered by Intelligence Index; unscored models follow scored models.', '',
-              '| Evaluated model | Creator | Total B params | Estimated weights GiB | Memory candidate on | Intelligence Index |',
-              '|---|---|---:|---:|---|---:|']
+              '| Evaluated model | Creator | Total B params | Estimated weights GiB | Memory candidate on | Intelligence Index | AA-Omniscience | Hallucination rate |',
+              '|---|---|---:|---:|---|---:|---:|---:|']
     for m in local:
         score = metric(m['intelligence']) + ('*' if m['estimated_score'] else '')
-        lines.append(f'| {model_link(m)} | {cell(m["creator"])} | {metric(m["parameters_billion"])} | {metric(weight_gib(m["parameters_billion"], bits))} | {", ".join(map(cell, local_machines(m, machines, bits)))} | {score} |')
+        lines.append(
+            f'| {model_link(m)} | {cell(m["creator"])} | {metric(m["parameters_billion"])} | '
+            f'{metric(weight_gib(m["parameters_billion"], bits))} | {", ".join(map(cell, local_machines(m, machines, bits)))} | '
+            f'{score} | {metric(m.get("omniscience"))} | {percent(m.get("hallucination_rate"))} |'
+        )
     unknown_size = families([m for m in models if m['open_weights'] and not m['parameters_billion']])
     if unknown_size:
         lines += ['', 'Open-weight releases with unknown total parameter counts were not classified: ' + ', '.join(model_link(m) for m in sorted(unknown_size, key=lambda m: m['name'])) + '.']

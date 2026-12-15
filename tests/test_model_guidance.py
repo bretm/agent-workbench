@@ -253,6 +253,109 @@ class ModelGuidanceTests(unittest.TestCase):
                 self.assertEqual(mg.main(['--reference', str(reference)]), 2)
                 self.assertEqual(mg.main(['--reference', str(reference), '--cache', str(reference)]), 2)
 
+    def test_omniscience_and_hallucination_metrics_are_validated_and_rendered(self):
+        good = mg.normalize(raw('sol', omniscience=-8.3, omniscienceAccuracy=0.605, omniscienceHallucinationRate=0.144))
+        self.assertEqual(good['omniscience'], -8.3)
+        self.assertEqual(good['omniscience_accuracy'], 0.605)
+        self.assertEqual(good['hallucination_rate'], 0.144)
+        for bad_omni in [-101, 101, True, float('nan'), '12']:
+            self.assertIsNone(mg.normalize(raw('x', omniscience=bad_omni))['omniscience'])
+        for bad_rate in [-0.1, 1.1, True, float('inf'), '0.5']:
+            self.assertIsNone(mg.normalize(raw('x', omniscienceHallucinationRate=bad_rate))['hallucination_rate'])
+            self.assertIsNone(mg.normalize(raw('x', omniscienceAccuracy=bad_rate))['omniscience_accuracy'])
+        records = [
+            raw('sol', omniscience=43.2, omniscienceHallucinationRate=0.582),
+            raw('claude', 'Anthropic', omniscience=48.1, omniscienceHallucinationRate=0.503),
+            raw('gemini', 'Google', omniscience=54.8, omniscienceHallucinationRate=0.144),
+            raw('local', 'Other', isOpenWeights=True, parameters=27, omniscience=-8.3, omniscienceHallucinationRate=0.793),
+        ]
+        doc = mg.render(snapshot(records), [{'name': 'workstation-a', 'memory_gib': 80, 'reserve_gib': 10}])
+        self.assertIn('| AA-Omniscience | Hallucination rate |', doc)
+        self.assertIn('| 54.8 | 14.4% |', doc)
+        self.assertIn('| -8.3 | 79.3% |', doc)
+        with tempfile.TemporaryDirectory() as directory:
+            cache = Path(directory) / 'cache.json'
+            legacy = snapshot()
+            for m in legacy['models']:
+                m.pop('omniscience', None)
+                m.pop('omniscience_accuracy', None)
+                m.pop('hallucination_rate', None)
+            cache.write_text(json.dumps(legacy))
+            loaded = mg.load_snapshot(cache)
+            self.assertEqual(len(loaded['models']), 4)
+            bad_cache = snapshot([raw('sol', omniscience=43.2)] + catalog()[1:])
+            bad_cache['models'][0]['hallucination_rate'] = 1.5
+            cache.write_text(json.dumps(bad_cache))
+            with self.assertRaises(mg.RefreshError):
+                mg.load_snapshot(cache)
+
+    def test_leaderboard_records_without_top_level_slug_resolve_via_release_detail_pages(self):
+        detail_records = [
+            raw('astra-high', 'OpenAI', id='id-astra-high', release={'slug': 'astra'}, intelligenceIndex=61.1,
+                omniscience=43.1, omniscienceHallucinationRate=0.53),
+            raw('astra-max', 'OpenAI', id='id-astra-max', release={'slug': 'astra'}, intelligenceIndex=64.0,
+                omniscience=43.2, omniscienceHallucinationRate=0.64),
+            raw('claude', 'Anthropic', id='id-claude', release={'slug': 'claude'}, intelligenceIndex=51.8,
+                omniscience=42.4, omniscienceHallucinationRate=0.639),
+            raw('gemini', 'Google', id='id-gemini', release={'slug': 'gemini'}, intelligenceIndex=59.8,
+                omniscience=53.8, omniscienceHallucinationRate=0.139),
+            raw('local', 'Other', id='id-local', release={'slug': 'local'}, isOpenWeights=True, parameters=27,
+                intelligenceIndex=33.7, omniscience=12.0, omniscienceHallucinationRate=0.4),
+        ]
+        # Leaderboard omits top-level slug and detail-only hallucination rate.
+        leaderboard_raw = [{k: v for k, v in r.items() if k not in ('slug', 'releaseDate', 'omniscienceHallucinationRate')}
+                           for r in detail_records]
+        parsed = mg.page_records(page(leaderboard_raw))
+        self.assertEqual(len(parsed), len(detail_records))
+        calls = []
+
+        def fetch(url, timeout):
+            calls.append(url)
+            if url == mg.LEADERBOARD_URL:
+                return leaderboard_raw
+            if url == mg.MODELS_URL:
+                return [detail_records[2]]
+            rel = url.rsplit('/', 1)[-1]
+            return [r for r in detail_records if r['release']['slug'] == rel]
+
+        with tempfile.TemporaryDirectory() as directory:
+            cache = Path(directory) / 'cache.json'
+            result = mg.refresh(cache, fetch=fetch, workers=1)
+            self.assertTrue(result['complete'])
+            # Two Astra variants share release 'astra', so only 3 release detail fetches (astra, gemini, local).
+            self.assertEqual(len(calls), 5)
+            by_slug = {m['slug']: m for m in result['models']}
+            self.assertIn('astra-high', by_slug)
+            self.assertIn('astra-max', by_slug)
+            self.assertEqual(by_slug['astra-max']['hallucination_rate'], 0.64)
+            self.assertEqual(by_slug['gemini']['hallucination_rate'], 0.139)
+
+    def test_legacy_cache_missing_hallucination_rate_refreshes_detail_metadata(self):
+        records = [raw('sol', omniscience=40.0, omniscienceHallucinationRate=0.55),
+                   raw('claude', 'Anthropic', omniscience=42.0, omniscienceHallucinationRate=0.63),
+                   raw('gemini', 'Google', omniscience=54.0, omniscienceHallucinationRate=0.14),
+                   raw('local', 'Other', isOpenWeights=True, parameters=27, omniscience=10.0, omniscienceHallucinationRate=0.45)]
+        old = snapshot()
+        for m in old['models']:
+            m['detail_checked_at'] = '2026-12-15T12:00:00+00:00'
+            m.pop('hallucination_rate', None)
+        calls = []
+
+        def fetch(url, timeout):
+            calls.append(url)
+            if url == mg.LEADERBOARD_URL:
+                return records
+            if url == mg.MODELS_URL:
+                return [records[0]]
+            return [r for r in records if url.endswith('/' + r['slug'])]
+
+        with tempfile.TemporaryDirectory() as directory:
+            cache = Path(directory) / 'cache.json'
+            cache.write_text(json.dumps(old))
+            result = mg.refresh(cache, fetch=fetch, detail_max_age=1_000_000)
+            self.assertGreater(len(calls), 2)
+            self.assertEqual(next(m for m in result['models'] if m['slug'] == 'gemini')['hallucination_rate'], 0.14)
+
 
 if __name__ == '__main__':
     unittest.main()
