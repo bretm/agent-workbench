@@ -10,7 +10,9 @@ Match the recommendation to the session:
 - Bounded implementation: use a balanced workhorse model and effort when executing an agreed spec or plan with clear verification checks.
 - Planning, spec design, investigation, or substantial review: use high-effort reasoning to resolve unknown interactions, verify specs, and catch architectural risks before coding.
 - Reasoning escalation: explain the concrete risk or observed difficulty that warrants more usage.
-- Visual inspection, UI/browser work, or prose revision: consider multimodal, visual-layout, automation, or writing capabilities relevant to the actual material.
+- Visual inspection, UI/browser work, 3D/spatial generation, or prose revision: consider multimodal, visual-layout, 3D/spatial coding, automation, or writing capabilities relevant to the actual material.
+
+Weigh factual calibration and hallucination rates (such as Artificial Analysis's AA-Omniscience Index and hallucination rate) alongside broad capability scores when matching a model to a task. Favor lower hallucination rates and stronger abstention when work relies on factual recall, open-ended research, spec verification, documentation accuracy, or spotting unsupported assumptions without automated checks. When results are directly checked by compilers, tests, tool reads, or visual inspection of rendered output—such as bounded implementation, terminal debugging, or difficult 3D and UI generation—stronger coding, reasoning, or visual capability can outweigh a higher benchmark hallucination rate, as long as factual claims are still verified against source material rather than memory.
 
 Measure efficiency by total time and usage to an accepted result, including retries and human review. Respect explicit model choices. Do not assume one provider is available or preferred; use the private profile's provider order and rotation preferences. Recommendations do not authorize provider switching, paid inference, or credential access.
 

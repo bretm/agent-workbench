@@ -2,6 +2,14 @@
 
 Dated entries describe checks and policy at the time; they are not current workflow instructions. Use the [work-record policy](../reference/work-records.md) and source skills for current issue and prompt maintenance.
 
+## Model guidance hallucination tracking and client reverification
+
+Checked 2026-12-15. Updated `workbench/model_guidance.py` for Artificial Analysis's leaderboard schema change (keying summary records by `id` and `release.slug` and fetching per-release detail pages), added AA-Omniscience Index and hallucination-rate caching and table columns to private comparison reports, and updated `reference/models.md` with factual-calibration/hallucination guidance and 3D/spatial capability selection.
+
+Reverified Codex **0.177.4**, Claude Code **2.1.332** and Antigravity CLI **1.5.31** in a temporary home and disposable Git repository using staged candidate pins and real client binaries (with a temporary copy of `agy` first on `PATH`). Installer validation, preview (zero writes), install, check, uninstall and reinstall passed with zero conflicts, and all three rendered client instruction files pointed to the installed release's updated `reference/models.md`. Codex app-server `skills/list` discovered all nine workbench skills once and enabled at user scope with zero errors alongside six bundled system skills. Claude Code credential-free startup diagnostics loaded all nine unique user skills before stopping for missing authentication. Antigravity's native `agy -p /skills` listed all nine workbench skills alongside seven bundled skills and `agy -p /permissions` displayed the global `read_file(<home>/.agents)` allow rule. No inference or credential changes were requested. These probes establish installer, discovery and permission-loading compatibility, not runtime instruction obedience.
+
+All **155 tests pass** with `python3 -m unittest discover -s tests -v`; `python3 awb.py validate` and `git diff --check` pass.
+
 ## Repository privacy guidance and Antigravity 1.5.25 reverification
 
 Checked 2026-12-06. Added always-loaded infrastructure/product repository privacy guidance to `agreements/working.md` and reinforced issue, PR, comment and continuation-prompt privacy boundaries in `reference/work-records.md` (separating portable product verification evidence from live deployment records).

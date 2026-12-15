@@ -24,7 +24,7 @@ Defaults are `context/hardware.json`, `cache/artificial-analysis.json`, and `gen
 
 Installed skills use `python3 -B <release>/runtime/awb-local.py models ...` with their recorded `--context-dir`. The bundled runtime works without the source checkout.
 
-The fetcher uses Python 3.11+ and its standard library, with no API key or inference calls. It reads Artificial Analysis's public model and leaderboard pages; detail pages use four workers and a 24-hour cache. Use `--workers 1` or `--detail-max-age 0` when needed. Offline runs preserve the original evidence date. Source-format changes fail explicitly; incomplete results cannot become an applied report.
+The fetcher uses Python 3.11+ and its standard library, with no API key or inference calls. It reads Artificial Analysis's public model and leaderboard pages—recording Intelligence Index, AA-Omniscience Index, Omniscience hallucination rate, pricing, and open-weight parameter counts; release detail pages use four workers and a 24-hour cache. Use `--workers 1` or `--detail-max-age 0` when needed. Offline runs preserve the original evidence date. Source-format changes fail explicitly; incomplete results cannot become an applied report.
 
 Estimates use total model parameters and default to 8-bit weights plus 15% metadata allowance. `--bits 6` and `--bits 16` are supported. Runtime memory, quantization availability, licensing, context length, and actual performance still need verification. Benchmark rankings never change user preferences or client defaults automatically.
 
