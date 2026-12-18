@@ -54,6 +54,8 @@ Antigravity uses `agy --version`, discovers global skills through links in `~/.g
 
 Antigravity install and update also add `read_file(<user-home>/.agents)` to `permissions.allow` in `~/.gemini/antigravity-cli/settings.json`. This grants recursive read access to personal skills and private context under `~/.agents/` across projects. The preview shows the exact grant; `--apply` installs it. Restart `agy` after applying. Explicit ask/deny rules and strict mode still take precedence. Custom context directories outside `~/.agents/` need their own permission. Other settings, including non-workspace access and model defaults, are preserved. See Google's [CLI permission rules](https://antigravity.google/docs/permissions?tab=cli).
 
+The installer does not manage shell command allowlists or weaken terminal sandboxes. For the shared read-only vs. ask baseline, doc-verified opt-in rule syntax across clients, and the linked-worktree sandbox caveat, see [shell permission baseline and linked worktrees](adapters.md#shell-permission-baseline-and-linked-worktrees).
+
 Updates keep the recorded assistants and projects. Add new targets explicitly. Removing a target from configuration does not uninstall it; removal currently applies to the full installation.
 
 ## Connect selected assistants to Vinge

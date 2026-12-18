@@ -44,6 +44,98 @@ The `read_permissions` contract adds `read_file(<user-home>/.agents)` to `antigr
 
 Canonical references and license text accompany the installed content pack. Resolve references relative to the canonical target of the discovered skill path; all native skills point to that same pack. This relative layout is validated and Codex discovery was exercised. No agent-specific metadata or forced model/effort is embedded in shared skills.
 
+## Shell permission baseline and linked worktrees
+
+The workbench does not add broad command allowlists (`git`, `kubectl`, `ssh`, `scp`, or `gh`), weaken sandboxes, or auto-mount a main repository's `.git` directory. Instead, `agreements/working.md` instructs all three clients to emit single, unchained commands so each client's own permission rules can match reliably.
+
+If you choose to opt in to narrower user-owned allow rules, keep the same boundary across clients:
+
+| Category | Commands | Notes |
+|---|---|---|
+| Safe opt-in auto-allow (local/read-only) | `git status`, `git diff`, `git log`, `git show`, `git rev-parse`; `gh pr view`/`list`/`checks`, `gh run list`/`view`, `gh issue view` | Claude Code already treats many local read-only commands (including read-only `git`) as pre-approved inside the working directory, with exceptions such as `cd` + `git` or unquoted globs. |
+| Conditional opt-in | `kubectl describe`, `kubectl logs`, `kubectl get` | `kubectl describe` and `kubectl logs` are lower risk; `kubectl get` is conditional because RBAC may expose secrets (for example, `kubectl get secret` or Secret fields embedded in other resources). |
+| Keep on Ask (mutating/remote) | `ssh`, `scp`, `kubectl apply`/`patch`/`annotate`/`delete`/`exec`/`rollout`, `git push`/`reset`/`clean`/`rebase`, `gh pr merge`/`close`/`api`, `sudo`, `umount` | Leave these requiring explicit confirmation; do not add broad binary-level allow rules such as `command(git)` or `Bash(gh *)`. |
+
+### Verified opt-in syntax by client
+
+These snippets reflect each client's documented format for the verified adapter versions. Apply them only to your own user-level configuration; the workbench installer does not manage shell allowlists.
+
+- **Codex 0.179.0** (`~/.codex/rules/default.rules`, Starlark `prefix_rule()` — [rules docs](https://learn.chatgpt.com/docs/agent-configuration/rules)):
+  ```python
+  prefix_rule(
+      pattern = ["git", ["status", "diff", "log", "show", "rev-parse"]],
+      decision = "allow",
+  )
+  prefix_rule(
+      pattern = ["gh", "pr", ["view", "list", "checks"]],
+      decision = "allow",
+  )
+  prefix_rule(
+      pattern = ["gh", "run", ["list", "view"]],
+      decision = "allow",
+  )
+  prefix_rule(
+      pattern = ["gh", "issue", "view"],
+      decision = "allow",
+  )
+  ```
+  Precedence is `forbidden` > `prompt` > `allow`. Codex splits linear chains of plain words joined by `&&`, `||`, `;`, or `|`, but does not split redirection (`>`, `>>`, `<`), substitutions (`$(...)`), env assignments (`FOO=bar`), globs (`*`, `?`), or control flow (`if`, `for`). Check rules offline with `codex execpolicy check --rules ~/.codex/rules/default.rules -- git status`.
+
+- **Claude Code 2.1.332** (`~/.claude/settings.json` or `.claude/settings.local.json` — [permissions docs](https://code.claude.com/docs/en/permissions)):
+  ```json
+  {
+    "permissions": {
+      "allow": [
+        "Bash(git status *)",
+        "Bash(git diff *)",
+        "Bash(git log *)",
+        "Bash(git show *)",
+        "Bash(git rev-parse *)",
+        "Bash(gh pr view *)",
+        "Bash(gh pr list *)",
+        "Bash(gh pr checks *)",
+        "Bash(gh run list *)",
+        "Bash(gh run view *)",
+        "Bash(gh issue view *)"
+      ]
+    }
+  }
+  ```
+  Precedence is `deny` > `ask` > `allow`. Keep a space before the trailing `*` so `Bash(git status *)` matches `git status` and its arguments without matching unrelated prefixes. Every subcommand in a compound command must be allowed for it to run without a prompt.
+
+- **Antigravity CLI 1.6.0** (`~/.gemini/antigravity-cli/settings.json` — [permissions docs](https://antigravity.google/docs/permissions?tab=cli)):
+  ```json
+  {
+    "permissions": {
+      "allow": [
+        "command(git status)",
+        "command(git diff)",
+        "command(git log)",
+        "command(git show)",
+        "command(git rev-parse)",
+        "command(gh pr view)",
+        "command(gh pr list)",
+        "command(gh pr checks)",
+        "command(gh run list)",
+        "command(gh run view)",
+        "command(gh issue view)"
+      ]
+    }
+  }
+  ```
+  Precedence is `Deny` > `Ask` > `Allow`. Literal `command(prefix)` rules match word-by-word on POSIX shells (or use `command(regex:<pattern>)`). `command(...)` covers matching commands both inside and outside the terminal sandbox.
+
+### Linked-worktree sandbox caveat
+
+A linked Git worktree stores its `.git` file as a pointer into the main repository's `.git/worktrees/<name>` directory. Under a terminal sandbox that mounts only the worktree root:
+
+- `read_file(...)` grants affect file-read tools, not shell sandbox mounts, so shell `git` commands may still need to run outside the sandbox to reach the shared gitdir.
+- Globally mounting or granting write access to a main repository's `.git` directory weakens isolation because Git config, hooks, and metadata are shared across every worktree.
+- Practical options that preserve boundaries:
+  1. Emit unchained `git` commands paired with narrow opt-in read-only rules above so inspection runs smoothly while mutating `git` commands still ask.
+  2. Use the client's native worktree workflow when available so the client manages gitdir visibility itself.
+  3. Opt into the client's `Auto` permission mode/preset if you prefer automated checks for commands that leave the sandbox.
+
 ## Add another harness
 
 Workflow reset is an optional adapter capability. `workflow_reset` declares bounded harness/user workflow paths, built-in directory exceptions, settings metadata, workflow-bearing keys and additional settings sources. A future adapter without this contract can install normally but cannot reset. Discovery emits review fingerprints; it never authorizes retirement. Core reset logic uses these declarations rather than agent-specific directory assumptions.

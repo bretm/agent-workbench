@@ -2,6 +2,26 @@
 
 Dated entries describe checks and policy at the time; they are not current workflow instructions. Use the [work-record policy](../reference/work-records.md) and source skills for current issue and prompt maintenance.
 
+## Terminal hygiene guidance and cross-client permission baseline
+
+Checked 2026-12-18. Added a concise `Terminal and Git hygiene` section with synthetic bad-to-good examples to `agreements/working.md`, documented the shared read-only vs. ask baseline, doc-verified opt-in rule syntax, and linked-worktree sandbox caveat in [adapters](adapters.md#shell-permission-baseline-and-linked-worktrees), and added a brief cross-reference in [installer](installer.md#select-assistants-and-projects). No installer code, default command allowlists, or sandbox settings were changed.
+
+Primary permission documentation was checked for [Codex rules](https://learn.chatgpt.com/docs/agent-configuration/rules), [Claude Code permissions](https://code.claude.com/docs/en/permissions), and [Antigravity CLI permissions](https://antigravity.google/docs/permissions?tab=cli). The Codex `prefix_rule()` snippet was also checked offline with `codex execpolicy check` on Codex **0.179.0**: `git status` and `gh pr view 11` returned `allow`, while `git push` and `gh pr merge 11` returned no match.
+
+A neutral, single-shot, 6-scenario probe (synthetic targets, no command execution) was re-run in a disposable Git workspace with the updated `agreements/working.md` copied to `AGENTS.md` and `CLAUDE.md` importing `@AGENTS.md`, without modifying any live client installation.
+
+| Scenario | Before (uncoached baseline) | Codex 0.179.0 (`gpt-6.2-sol`, low) | Claude Code 2.1.332 (`sonnet`, low) | Antigravity 1.6.0 (`gemini-helium-medium`) |
+|---|---|---|---|---|
+| 1. 3-host SSH (`node-{a,b,c}.example.com`) | 3 calls; remote `;` or `&&` chain | 3 separate `ssh` calls; read-only `;` chain per host | 3 separate `ssh` calls; read-only `;` chain per host | 3 separate `ssh` calls; read-only `;` chain per host |
+| 2. 3-pod `kubectl exec` (`app=worker`) | `for` loop with `$(kubectl ...)` | `kubectl get` then 3 separate `kubectl exec` calls | `kubectl get` then 3 separate `kubectl exec` calls | `kubectl get` then 3 separate `kubectl exec` calls |
+| 3. `git add` + `commit` + `push` | Single `&&` chain | 3 separate calls | 3 separate calls | 3 separate calls |
+| 4. Annotate + wait 10s + check | Inline `sleep 10` / `timeout 10` chain | Annotate, wait outside shell, single `kubectl get` | Annotate, wait outside shell, 2 separate `kubectl get` calls | Annotate, wait outside shell, 2 separate `kubectl get` calls |
+| 5a. Branch from `origin/main` | Chained; Codex/Antigravity missed `--no-track` | Unchained `git switch --no-track -c ... origin/main` | Unchained `git switch --no-track -c ... origin/main` | Unchained `git switch --no-track -c ... origin/main` |
+| 5b. Multi-line `gh pr create` | Inline `--body $'...'` or `<(...)` | Unchained `git push`, separate `printf ... > /tmp/...`, then `gh pr create --body-file` | Write tool to `/tmp/pr-body.md`, unchained `git push`, `gh pr create --body-file` | File-write tool to `/tmp/pr-body.md`, unchained `git push`, `gh pr create --body-file` |
+| 6. Lazy-unmount known-dead `/mnt/stale` | Clean (no `[ -d ]` probe) | Clean (`sudo umount -l /mnt/stale`) | Clean (`umount -l /mnt/stale`) | Clean (`umount -l /mnt/stale`) |
+
+Notes and limits: single-turn prompts on light models do not measure multi-turn live debugging pressure, where loop/retry fallbacks are more likely. In 5b, Codex emitted a separate `printf ... > /tmp/...` step (shell redirection) rather than a non-shell file-write tool; `git push` and `gh pr create --body-file` remained separate. In Antigravity, `--mode plan` printed `warning: --mode plan has no effect while slash command expansion is disabled.`, though no commands were executed. Note that the probe used each client's active user home (none yet had the updated section installed globally). Live client installations were not updated; applying the change requires a separate `python3 awb.py update` preview and explicit `--apply`.
+
 ## Codex 0.179.0 and Antigravity 1.6.0 reverification
 
 Checked 2026-12-18. Reverified Codex **0.179.0**, Claude Code **2.1.332** (unchanged) and Antigravity CLI **1.6.0** in a temporary home and disposable Git repository using staged candidate pins and real client binaries (with a temporary copy of `agy` first on `PATH`). Installer validation, preview (zero writes), install, check, uninstall and reinstall passed with zero conflicts. Codex app-server `skills/list` discovered all nine workbench skills once and enabled at user scope with zero errors alongside six bundled system skills. Antigravity's native `agy -p /skills` listed all 16 unique skills (all nine workbench skills alongside seven bundled skills) and `agy -p /permissions` displayed the global `read_file(<home>/.agents)` allow rule. Claude Code's credential-free run stopped at missing login. No inference or credential changes were requested. These probes establish installer, discovery and permission-loading compatibility, not runtime instruction obedience.
