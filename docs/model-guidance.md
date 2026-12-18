@@ -1,6 +1,6 @@
 # Private model guidance
 
-The model comparison tool combines public benchmark evidence with the user's private hardware profile. All generated reports and fetched caches stay outside repositories. The public model reference describes how to choose; it contains no user's inventory, access profile, or locally observed launch settings.
+The model comparison tool combines public benchmark evidence with the user's private hardware profile. All private generated reports and local fetched caches stay outside repositories; only the sanitized, account-free public snapshot described below is published to `model-guidance-data`. The public model reference describes how to choose; it contains no user's inventory, access profile, or locally observed launch settings.
 
 ## Configure your situation
 
@@ -27,6 +27,32 @@ Installed skills use `python3 -B <release>/runtime/awb-local.py models ...` with
 The fetcher uses Python 3.11+ and its standard library, with no API key or inference calls. It reads Artificial Analysis's public model and leaderboard pages—recording Intelligence Index, AA-Omniscience Index, Omniscience hallucination rate, pricing, and open-weight parameter counts; release detail pages use four workers and a 24-hour cache. Use `--workers 1` or `--detail-max-age 0` when needed. Offline runs preserve the original evidence date. Source-format changes fail explicitly; incomplete results cannot become an applied report.
 
 Estimates use total model parameters and default to 8-bit weights plus 15% metadata allowance. `--bits 6` and `--bits 16` are supported. Runtime memory, quantization availability, licensing, context length, and actual performance still need verification. Benchmark rankings never change user preferences or client defaults automatically.
+
+## Published public snapshot
+
+A GitHub Actions workflow (`.github/workflows/publish-model-guidance.yml`) publishes a sanitized, account-free snapshot to the dedicated orphan branch `model-guidance-data` without churning `main` history. It runs daily (`17 6 * * *` UTC), on `push` to `main` touching `reference/models.md`, `workbench/model_guidance.py`, or the workflow file, and on `workflow_dispatch` (restricted to `refs/heads/main`).
+
+The workflow runs `python3 -m workbench.model_guidance --export-public` with Python 3.11+ standard library only—no API keys, no inference calls, and no hardware or private context profile—writing cache, context, and export files strictly under `$RUNNER_TEMP`. Published files are served atomically from one Git commit via raw URLs that natively support `ETag` and `If-None-Match`:
+
+- `snapshot.json`: sanitized public benchmark catalog (`schema`, `source`, `fetched_at`, `complete`, and allowlisted public model fields only; cache timestamps and any unexpected or local-only fields are stripped).
+- `model-guidance.md`: rendered public Markdown guidance covering hosted provider candidates and open-weight candidates without any hardware profile table.
+- `models.md`: the vendor-neutral selection rubric copied from `reference/models.md`.
+- `metadata.json`: `schema`, `source`, `source_commit` (of `main`), `fetched_at`, `catalog_date`, `content_digest` (`sha256:...`), `model_count`, `in_scope_count`, and `files`.
+
+Publication is change-only and fail-closed. `content_digest` hashes the sanitized catalog, rendered public guidance (with the `Catalog checked` date normalized), and rubric, excluding volatile timestamps and `source_commit`; if unchanged, no commit is pushed and the previous `ETag` is preserved. If Artificial Analysis is unreachable, rate-limited, blocked, or changes markup—or if any detail page or validation check fails—the workflow exits non-zero and leaves the previous published branch intact. It never attempts to bypass bot-protection challenges.
+
+Privacy boundary: only public benchmark evidence and the generic rubric are published. Personal hardware profiles, provider accounts, subscriptions, and quota preferences remain strictly private and outside Git.
+
+To generate the same public bundle locally into a directory outside Git:
+
+```sh
+python3 -m workbench.model_guidance \
+  --cache /outside/repositories/aa-cache.json \
+  --export-public /outside/repositories/public-export \
+  --rubric reference/models.md
+```
+
+`--export-public` enforces the Git worktree guard, writes `metadata.json` last, and rejects `--hardware`, `--output`, and `--diff`. Re-exporting locally without `--rubric` leaves any pre-existing `models.md` in place; use a fresh directory when switching export options.
 
 ## Import older local data
 
