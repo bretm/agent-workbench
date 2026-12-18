@@ -21,6 +21,7 @@ concurrency:
 jobs:
   publish:
     name: Export and publish public snapshot
+    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -59,17 +60,17 @@ jobs:
           import json
           import os
           from pathlib import Path
-          import sys
+          import re
 
           from workbench import model_guidance as mg
 
           export_dir = Path(os.environ['EXPORT_DIR'])
           metadata = json.loads((export_dir / 'metadata.json').read_text(encoding='utf-8'))
           expected_files = ['model-guidance.md', 'models.md', 'snapshot.json']
-          if metadata.get('schema') != 1 or metadata.get('files') != expected_files:
+          if type(metadata.get('schema')) is not int or metadata.get('schema') != 1 or metadata.get('files') != expected_files:
               raise SystemExit('Unexpected public export metadata layout')
           digest = metadata.get('content_digest', '')
-          if not isinstance(digest, str) or not digest.startswith('sha256:') or len(digest) != 71:
+          if not isinstance(digest, str) or not re.fullmatch(r'sha256:[0-9a-f]{64}', digest):
               raise SystemExit('Invalid content digest in public export metadata')
           for name in expected_files:
               content = (export_dir / name).read_text(encoding='utf-8')
@@ -90,14 +91,23 @@ jobs:
           rm -rf "$DATA_DIR"
           git init -b "$DATA_BRANCH" "$DATA_DIR"
           git -C "$DATA_DIR" remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
-          auth_header="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
 
-          if git -C "$DATA_DIR" \
-               -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${auth_header}" \
-               ls-remote --exit-code --heads origin "$DATA_BRANCH" >/dev/null 2>"$RUNNER_TEMP/ls-remote.err"; then
-            git -C "$DATA_DIR" \
-              -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${auth_header}" \
-              fetch --depth 1 origin "$DATA_BRANCH"
+          askpass="$RUNNER_TEMP/git-askpass.sh"
+          trap 'rm -f "$askpass"' EXIT
+          cat >"$askpass" <<'EOF'
+          #!/bin/sh
+          case "$1" in
+            *Username*) printf '%s\n' 'x-access-token' ;;
+            *Password*) printf '%s\n' "$GH_TOKEN" ;;
+            *) exit 1 ;;
+          esac
+          EOF
+          chmod 700 "$askpass"
+          export GIT_ASKPASS="$askpass"
+          export GIT_TERMINAL_PROMPT=0
+
+          if git -C "$DATA_DIR" ls-remote --exit-code origin "refs/heads/${DATA_BRANCH}" >/dev/null 2>"$RUNNER_TEMP/ls-remote.err"; then
+            git -C "$DATA_DIR" fetch --depth 1 origin "refs/heads/${DATA_BRANCH}"
             git -C "$DATA_DIR" checkout -B "$DATA_BRANCH" FETCH_HEAD
           else
             status=$?
@@ -124,6 +134,9 @@ jobs:
           except ValueError:
               print('yes')
               raise SystemExit(0)
+          if not isinstance(prev_meta, dict):
+              print('yes')
+              raise SystemExit(0)
           if prev_meta.get('content_digest') != new_meta.get('content_digest'):
               print('yes')
               raise SystemExit(0)
@@ -145,13 +158,11 @@ jobs:
           find "$DATA_DIR" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
           cp "$EXPORT_DIR/snapshot.json" "$EXPORT_DIR/model-guidance.md" "$EXPORT_DIR/models.md" "$EXPORT_DIR/metadata.json" "$DATA_DIR/"
 
-          catalog_date="$(python3 -c "import json, os; print(json.loads(open(os.environ['EXPORT_DIR'] + '/metadata.json').read())['catalog_date'])")"
+          catalog_date="$(python3 -c "import json, os; from pathlib import Path; print(json.loads(Path(os.environ['EXPORT_DIR'], 'metadata.json').read_text(encoding='utf-8'))['catalog_date'])")"
           short_sha="${GITHUB_SHA:0:7}"
 
           git -C "$DATA_DIR" config user.name 'github-actions[bot]'
           git -C "$DATA_DIR" config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git -C "$DATA_DIR" add -A
           git -C "$DATA_DIR" commit -m "Update public model guidance (${catalog_date}, ${short_sha})"
-          git -C "$DATA_DIR" \
-            -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${auth_header}" \
-            push origin "HEAD:refs/heads/${DATA_BRANCH}"
+          git -C "$DATA_DIR" push origin "HEAD:refs/heads/${DATA_BRANCH}"

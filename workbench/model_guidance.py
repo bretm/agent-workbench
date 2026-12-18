@@ -254,7 +254,7 @@ def validate_model(m):
 
 def load_snapshot(path):
     snapshot = read_json(path)
-    if not isinstance(snapshot, dict) or snapshot.get('schema') != 1 or snapshot.get('source') != MODELS_URL:
+    if not isinstance(snapshot, dict) or type(snapshot.get('schema')) is not int or snapshot.get('schema') != 1 or snapshot.get('source') != MODELS_URL:
         raise RefreshError('Unrecognized Artificial Analysis cache schema or source')
     try:
         fetched = datetime.fromisoformat(snapshot['fetched_at'])
@@ -273,7 +273,7 @@ def load_snapshot(path):
 
 def sanitize_snapshot(snapshot):
     """Validate and keep strictly public benchmark fields for publication."""
-    if not isinstance(snapshot, dict) or snapshot.get('schema') != 1 or snapshot.get('source') != MODELS_URL:
+    if not isinstance(snapshot, dict) or type(snapshot.get('schema')) is not int or snapshot.get('schema') != 1 or snapshot.get('source') != MODELS_URL:
         raise RefreshError('Unrecognized Artificial Analysis snapshot schema or source')
     if snapshot.get('complete') is not True:
         raise RefreshError('Snapshot is incomplete; refusing to publish public guidance')
@@ -290,7 +290,6 @@ def sanitize_snapshot(snapshot):
             clean_models.append({field: m.get(field) for field in PUBLIC_MODEL_FIELDS})
         clean_models.sort(key=lambda m: m['slug'])
         validate_coverage(clean_models)
-        validate_coverage([m for m in clean_models if in_scope(m)])
     except (KeyError, TypeError, ValueError) as exc:
         raise RefreshError(f'Invalid Artificial Analysis snapshot: {exc}') from exc
     return {
@@ -542,8 +541,7 @@ def render(snapshot, machines, bits=8):
     return '\n'.join(lines)
 
 
-def render_public(snapshot):
-    clean = sanitize_snapshot(snapshot)
+def _render_public_clean(clean):
     models = [m for m in clean['models'] if in_scope(m)]
     day = datetime.fromisoformat(clean['fetched_at']).date().isoformat()
     lines = [START, '## Public model evidence', '',
@@ -579,12 +577,16 @@ def render_public(snapshot):
             f'{metric(m.get("active_parameters_billion"))} | {score} | {metric(m.get("omniscience"))} | '
             f'{percent(m.get("hallucination_rate"))} | {license_name} |'
         )
-    unknown_size = families([m for m in models if m['open_weights'] and not m['parameters_billion']])
+    unknown_size = families([m for m in models if m['open_weights'] and m['parameters_billion'] is None])
     if unknown_size:
         lines += ['', 'Open-weight releases with unknown total parameter counts: ' + ', '.join(model_link(m) for m in sorted(unknown_size, key=lambda m: m['name'])) + '.']
-    lines += ['', 'See `docs/model-guidance.md` for how to combine this public snapshot with a private local profile. '
+    lines += ['', 'See `docs/model-guidance.md` on `main` for how to combine this public snapshot with a private local profile. '
               'Benchmark evidence never changes client defaults automatically.', END]
     return '\n'.join(lines)
+
+
+def render_public(snapshot):
+    return _render_public_clean(sanitize_snapshot(snapshot))
 
 
 def build_public_export(snapshot, rubric_text=None, source_commit=None):
@@ -592,7 +594,7 @@ def build_public_export(snapshot, rubric_text=None, source_commit=None):
     clean = sanitize_snapshot(snapshot)
     if source_commit is not None and (not isinstance(source_commit, str) or not COMMIT_SHA.fullmatch(source_commit)):
         raise RefreshError('Source commit must be a lowercase hexadecimal Git SHA')
-    guidance_md = '# Public model guidance\n\n' + render_public(clean) + '\n'
+    guidance_md = '# Public model guidance\n\n' + _render_public_clean(clean) + '\n'
     files = {
         'snapshot.json': json.dumps(clean, indent=2, sort_keys=True, ensure_ascii=False, allow_nan=False) + '\n',
         'model-guidance.md': guidance_md,
@@ -632,13 +634,14 @@ def build_public_export(snapshot, rubric_text=None, source_commit=None):
 
 
 def export_public(snapshot, export_dir, rubric_text=None, source_commit=None):
-    """Validate and atomically write sanitized public artifacts outside Git."""
+    """Validate and atomically write sanitized public artifacts outside Git (metadata last)."""
     export_dir = outside_git(export_dir)
     if export_dir.exists() and not export_dir.is_dir():
         raise RefreshError('Public export destination must be a directory')
     files, metadata = build_public_export(snapshot, rubric_text=rubric_text, source_commit=source_commit)
-    for name, content in sorted(files.items()):
-        atomic_write(export_dir / name, content)
+    for name in sorted(name for name in files if name != 'metadata.json'):
+        atomic_write(export_dir / name, files[name])
+    atomic_write(export_dir / 'metadata.json', files['metadata.json'])
     return metadata
 
 

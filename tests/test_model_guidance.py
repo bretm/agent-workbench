@@ -394,6 +394,25 @@ class ModelGuidanceTests(unittest.TestCase):
         only_one = snapshot([raw('sol')])
         with self.assertRaises(mg.RefreshError):
             mg.sanitize_snapshot(only_one)
+        for bad_snap in (
+            snapshot(schema=True),
+            snapshot(fetched_at='2026-10-20T12:00:00'),
+            snapshot(source='https://example.com/models'),
+        ):
+            with self.assertRaises(mg.RefreshError):
+                mg.sanitize_snapshot(bad_snap)
+        bad_id = snapshot()
+        bad_id['models'][0]['id'] = 123
+        bad_weights = snapshot()
+        bad_weights['models'][3]['weights_url'] = ['https://example.com']
+        for bad_snap in (bad_id, bad_weights):
+            with self.assertRaises(mg.RefreshError):
+                mg.sanitize_snapshot(bad_snap)
+        with tempfile.TemporaryDirectory() as directory:
+            cache = Path(directory) / 'cache.json'
+            cache.write_text(json.dumps(snapshot(schema=True)))
+            with self.assertRaises(mg.RefreshError):
+                mg.load_snapshot(cache)
 
     def test_render_public_omits_private_hardware_and_escapes_fields(self):
         records = catalog() + [
@@ -410,6 +429,9 @@ class ModelGuidanceTests(unittest.TestCase):
         self.assertIn('Mystery &lt;model&gt;', doc)
         self.assertNotIn('No machine profiles configured', doc)
         self.assertNotIn('This private report contains local recommendations', doc)
+        zero_param = snapshot(catalog() + [raw('zero-p', 'Other', isOpenWeights=True, parameters=0)])
+        zero_doc = mg.render_public(zero_param)
+        self.assertNotIn('Open-weight releases with unknown total parameter counts:', zero_doc)
 
     def test_public_export_digest_ignores_volatile_timestamps_and_tracks_content(self):
         rubric = '# Rubric\n\nChoose carefully.\n'
@@ -436,6 +458,19 @@ class ModelGuidanceTests(unittest.TestCase):
 
         _, meta_rubric = mg.build_public_export(second_snap, rubric_text='# Rubric\n\nUpdated.\n', source_commit=sha_b)
         self.assertNotEqual(meta_rubric['content_digest'], meta_b['content_digest'])
+
+        files_no_rubric, meta_no_rubric = mg.build_public_export(second_snap, rubric_text=None, source_commit=sha_b)
+        self.assertEqual(meta_no_rubric['files'], ['model-guidance.md', 'snapshot.json'])
+        self.assertNotIn('models.md', files_no_rubric)
+        self.assertNotEqual(meta_no_rubric['content_digest'], meta_b['content_digest'])
+
+    def test_export_public_writes_metadata_last(self):
+        written = []
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory) / 'export'
+            with patch.object(mg, 'atomic_write', side_effect=lambda path, text: written.append(Path(path).name)):
+                mg.export_public(snapshot(), out, rubric_text='# Rubric\n')
+        self.assertEqual(written, ['model-guidance.md', 'models.md', 'snapshot.json', 'metadata.json'])
 
     def test_export_public_fails_closed_before_writing_files(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -480,6 +515,7 @@ class ModelGuidanceTests(unittest.TestCase):
                 self.assertEqual(mg.main(['--cache', str(cache), '--export-public', str(export_dir), '--output', str(root / 'out.md')]), 2)
                 self.assertEqual(mg.main(['--cache', str(cache), '--export-public', str(export_dir), '--diff']), 2)
                 self.assertEqual(mg.main(['--cache', str(cache), '--export-public', str(export_dir), '--source-commit', 'XYZ']), 2)
+                self.assertEqual(mg.main(['--cache', str(export_dir / 'cache.json'), '--export-public', str(export_dir)]), 2)
                 self.assertEqual(mg.main(['--rubric', str(rubric)]), 2)
                 self.assertEqual(mg.main(['--source-commit', sha]), 2)
 

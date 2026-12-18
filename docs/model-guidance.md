@@ -1,6 +1,6 @@
 # Private model guidance
 
-The model comparison tool combines public benchmark evidence with the user's private hardware profile. All generated reports and fetched caches stay outside repositories. The public model reference describes how to choose; it contains no user's inventory, access profile, or locally observed launch settings.
+The model comparison tool combines public benchmark evidence with the user's private hardware profile. All private generated reports and local fetched caches stay outside repositories; only the sanitized, account-free public snapshot described below is published to `model-guidance-data`. The public model reference describes how to choose; it contains no user's inventory, access profile, or locally observed launch settings.
 
 ## Configure your situation
 
@@ -30,7 +30,7 @@ Estimates use total model parameters and default to 8-bit weights plus 15% metad
 
 ## Published public snapshot
 
-A GitHub Actions workflow (`.github/workflows/publish-model-guidance.yml`) publishes a sanitized, account-free snapshot to the dedicated orphan branch `model-guidance-data` without churning `main` history. It runs daily (`17 6 * * *` UTC), on `push` to `main` touching `reference/models.md`, `workbench/model_guidance.py`, or the workflow file, and on `workflow_dispatch`.
+A GitHub Actions workflow (`.github/workflows/publish-model-guidance.yml`) publishes a sanitized, account-free snapshot to the dedicated orphan branch `model-guidance-data` without churning `main` history. It runs daily (`17 6 * * *` UTC), on `push` to `main` touching `reference/models.md`, `workbench/model_guidance.py`, or the workflow file, and on `workflow_dispatch` (restricted to `refs/heads/main`).
 
 The workflow runs `python3 -m workbench.model_guidance --export-public` with Python 3.11+ standard library only—no API keys, no inference calls, and no hardware or private context profile—writing cache, context, and export files strictly under `$RUNNER_TEMP`. Published files are served atomically from one Git commit via raw URLs that natively support `ETag` and `If-None-Match`:
 
@@ -52,7 +52,7 @@ python3 -m workbench.model_guidance \
   --rubric reference/models.md
 ```
 
-`--export-public` enforces the Git worktree guard and rejects `--hardware`, `--output`, and `--diff`.
+`--export-public` enforces the Git worktree guard, writes `metadata.json` last, and rejects `--hardware`, `--output`, and `--diff`. Re-exporting locally without `--rubric` leaves any pre-existing `models.md` in place; use a fresh directory when switching export options.
 
 ## Import older local data
 
