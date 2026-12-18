@@ -6,6 +6,7 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import date, datetime, timedelta, timezone
 import difflib
+import hashlib
 from html import escape
 from html.parser import HTMLParser
 import json
@@ -27,6 +28,16 @@ END = '<!-- artificial-analysis:end -->'
 PROVIDERS = ('OpenAI', 'Anthropic', 'Google')
 SLUG = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]*\Z')
 USER_AGENT = 'agent-workbench-model-guidance/1.0'
+PUBLIC_MODEL_FIELDS = (
+    'id', 'slug', 'name', 'creator', 'release', 'release_date',
+    'deprecated', 'open_weights', 'parameters_billion',
+    'active_parameters_billion', 'intelligence', 'estimated_score',
+    'omniscience', 'omniscience_accuracy', 'hallucination_rate',
+    'context_tokens', 'cost_per_task', 'input_price', 'output_price',
+    'weights_url', 'license',
+)
+COMMIT_SHA = re.compile(r'[0-9a-f]{7,40}\Z')
+CATALOG_DATE_LINE = re.compile(r'^Catalog checked \d{4}-\d{2}-\d{2}\.', re.M)
 
 
 class RefreshError(ValueError):
@@ -215,6 +226,32 @@ def validate_coverage(models):
         raise RefreshError('Catalog has duplicate model slugs')
 
 
+def validate_model(m):
+    if not isinstance(m, dict) or not isinstance(m.get('slug'), str) or not SLUG.fullmatch(m['slug']):
+        raise ValueError('invalid cached model')
+    for field in ('name', 'creator', 'release'):
+        if not isinstance(m[field], str):
+            raise ValueError(f'invalid {field}')
+    for field in ('open_weights', 'deprecated', 'estimated_score'):
+        if type(m[field]) is not bool:
+            raise ValueError(f'invalid {field}')
+    for field in ('parameters_billion', 'intelligence', 'cost_per_task', 'context_tokens', 'input_price', 'output_price'):
+        if m[field] is not None and number(m[field]) is None:
+            raise ValueError(f'invalid {field}')
+    if m.get('active_parameters_billion') is not None and number(m['active_parameters_billion']) is None:
+        raise ValueError('invalid active_parameters_billion')
+    if m.get('omniscience') is not None and bounded_number(m['omniscience'], -100, 100) is None:
+        raise ValueError('invalid omniscience')
+    for field in ('omniscience_accuracy', 'hallucination_rate'):
+        if m.get(field) is not None and bounded_number(m[field], 0, 1) is None:
+            raise ValueError(f'invalid {field}')
+    for field in ('id', 'weights_url', 'license'):
+        if m.get(field) is not None and not isinstance(m[field], str):
+            raise ValueError(f'invalid {field}')
+    if m['release_date'] is not None:
+        date.fromisoformat(m['release_date'])
+
+
 def load_snapshot(path):
     snapshot = read_json(path)
     if not isinstance(snapshot, dict) or snapshot.get('schema') != 1 or snapshot.get('source') != MODELS_URL:
@@ -227,28 +264,42 @@ def load_snapshot(path):
         if not isinstance(models, list):
             raise ValueError('models must be a list')
         for m in models:
-            if not isinstance(m, dict) or not isinstance(m.get('slug'), str) or not SLUG.fullmatch(m['slug']):
-                raise ValueError('invalid cached model')
-            for field in ('name', 'creator', 'release'):
-                if not isinstance(m[field], str):
-                    raise ValueError(f'invalid {field}')
-            for field in ('open_weights', 'deprecated', 'estimated_score'):
-                if type(m[field]) is not bool:
-                    raise ValueError(f'invalid {field}')
-            for field in ('parameters_billion', 'intelligence', 'cost_per_task', 'context_tokens', 'input_price', 'output_price'):
-                if m[field] is not None and number(m[field]) is None:
-                    raise ValueError(f'invalid {field}')
-            if m.get('omniscience') is not None and bounded_number(m['omniscience'], -100, 100) is None:
-                raise ValueError('invalid omniscience')
-            for field in ('omniscience_accuracy', 'hallucination_rate'):
-                if m.get(field) is not None and bounded_number(m[field], 0, 1) is None:
-                    raise ValueError(f'invalid {field}')
-            if m['release_date'] is not None:
-                date.fromisoformat(m['release_date'])
+            validate_model(m)
         validate_coverage(models)
     except (KeyError, TypeError, ValueError) as exc:
         raise RefreshError(f'Invalid Artificial Analysis cache: {exc}') from exc
     return snapshot
+
+
+def sanitize_snapshot(snapshot):
+    """Validate and keep strictly public benchmark fields for publication."""
+    if not isinstance(snapshot, dict) or snapshot.get('schema') != 1 or snapshot.get('source') != MODELS_URL:
+        raise RefreshError('Unrecognized Artificial Analysis snapshot schema or source')
+    if snapshot.get('complete') is not True:
+        raise RefreshError('Snapshot is incomplete; refusing to publish public guidance')
+    try:
+        fetched = datetime.fromisoformat(snapshot['fetched_at'])
+        if fetched.tzinfo is None:
+            raise ValueError('timestamp needs timezone')
+        models = snapshot['models']
+        if not isinstance(models, list):
+            raise ValueError('models must be a list')
+        clean_models = []
+        for m in models:
+            validate_model(m)
+            clean_models.append({field: m.get(field) for field in PUBLIC_MODEL_FIELDS})
+        clean_models.sort(key=lambda m: m['slug'])
+        validate_coverage(clean_models)
+        validate_coverage([m for m in clean_models if in_scope(m)])
+    except (KeyError, TypeError, ValueError) as exc:
+        raise RefreshError(f'Invalid Artificial Analysis snapshot: {exc}') from exc
+    return {
+        'schema': 1,
+        'source': MODELS_URL,
+        'fetched_at': snapshot['fetched_at'],
+        'complete': True,
+        'models': clean_models,
+    }
 
 
 def refresh(cache, timeout=30, workers=4, detail_max_age=24, fetch=fetch_page, progress=None):
@@ -411,6 +462,25 @@ def families(models):
     return list(selected.values())
 
 
+def hosted_candidate_rows(models):
+    rows = []
+    for provider in PROVIDERS:
+        candidates = families([m for m in models if m['creator'] == provider and not m['open_weights']])
+        dated = sorted(candidates, key=lambda m: (m['release_date'] or '', m['slug']), reverse=True)
+        chosen = dated[:5]
+        strongest = max(candidates, key=rank)
+        if strongest not in chosen:
+            chosen.append(strongest)
+        for m in chosen:
+            score = metric(m['intelligence']) + ('*' if m['estimated_score'] else '')
+            prices = metric(m['input_price'], 2) + ' / ' + metric(m['output_price'], 2)
+            rows.append(
+                f'| {provider} | {model_link(m)} | {m["release_date"] or "Unknown"} | {score} | '
+                f'{metric(m.get("omniscience"))} | {percent(m.get("hallucination_rate"))} | {metric(m["cost_per_task"], 3)} | {prices} |'
+            )
+    return rows
+
+
 def render(snapshot, machines, bits=8):
     if snapshot.get('complete') is not True:
         raise RefreshError('Snapshot is incomplete; run an online refresh before updating guidance')
@@ -433,20 +503,7 @@ def render(snapshot, machines, bits=8):
              'so a newer release can have a lower score. Estimated scores are marked with an asterisk.', '',
              '| Provider | Evaluated model | Released | Intelligence Index | AA-Omniscience | Hallucination rate | Benchmark USD/task | Input / output USD per M tokens |',
              '|---|---|---|---:|---:|---:|---:|---:|']
-    for provider in PROVIDERS:
-        candidates = families([m for m in models if m['creator'] == provider and not m['open_weights']])
-        dated = sorted(candidates, key=lambda m: (m['release_date'] or '', m['slug']), reverse=True)
-        chosen = dated[:5]
-        strongest = max(candidates, key=rank)
-        if strongest not in chosen:
-            chosen.append(strongest)
-        for m in chosen:
-            score = metric(m['intelligence']) + ('*' if m['estimated_score'] else '')
-            prices = metric(m['input_price'], 2) + ' / ' + metric(m['output_price'], 2)
-            lines.append(
-                f'| {provider} | {model_link(m)} | {m["release_date"] or "Unknown"} | {score} | '
-                f'{metric(m.get("omniscience"))} | {percent(m.get("hallucination_rate"))} | {metric(m["cost_per_task"], 3)} | {prices} |'
-            )
+    lines.extend(hosted_candidate_rows(models))
     lines += ['', 'API benchmark prices are comparison evidence. They do not estimate subscription usage or authorize paid inference. '
               'Compare the same benchmark setting when assessing a price/quality tradeoff; similarly named effort levels across providers are not equivalent.', '',
               '### Local model candidates', '',
@@ -485,6 +542,106 @@ def render(snapshot, machines, bits=8):
     return '\n'.join(lines)
 
 
+def render_public(snapshot):
+    clean = sanitize_snapshot(snapshot)
+    models = [m for m in clean['models'] if in_scope(m)]
+    day = datetime.fromisoformat(clean['fetched_at']).date().isoformat()
+    lines = [START, '## Public model evidence', '',
+             f'Catalog checked {day}. Source: [Artificial Analysis]({MODELS_URL}) and its [public leaderboard]({LEADERBOARD_URL}). '
+             f'This sanitized public snapshot covers {len(clean["models"])} public leaderboard records, including {len(models)} current records from OpenAI, Anthropic, Google or open-weight creators. '
+             'Models absent from that catalog are outside this snapshot.', '',
+             'Only public benchmark evidence is included here. Personal hardware profiles, provider accounts, subscriptions, and quota preferences remain private and outside Git. '
+             'The Intelligence Index measures broad benchmark performance; it does not establish coding-agent reliability, client support or account access. '
+             'AA-Omniscience (-100 to 100, higher is better) and Hallucination rate (lower is better; wrong guesses on knowledge gaps instead of abstaining) '
+             'measure factual reliability—weigh them alongside Intelligence Index when a task relies on recall, research, spec verification, or prose accuracy rather than compiler or test checks. '
+             'Evaluated settings in model names are benchmark variants, not verified launch identifiers or supported effort settings.', '',
+             '### Hosted provider candidates', '',
+             'Each provider lists its five most recent dated releases, plus its strongest evaluated release when older. '
+             'Each release uses its highest-scoring evaluated variant; missing scores remain unknown. Dates are release dates from Artificial Analysis, '
+             'so a newer release can have a lower score. Estimated scores are marked with an asterisk.', '',
+             '| Provider | Evaluated model | Released | Intelligence Index | AA-Omniscience | Hallucination rate | Benchmark USD/task | Input / output USD per M tokens |',
+             '|---|---|---|---:|---:|---:|---:|---:|']
+    lines.extend(hosted_candidate_rows(models))
+    open_weight = families([m for m in models if m['open_weights']])
+    open_weight.sort(key=rank, reverse=True)
+    lines += ['', 'API benchmark prices are comparison evidence. They do not estimate subscription usage or authorize paid inference. '
+              'Compare the same benchmark setting when assessing a price/quality tradeoff; similarly named effort levels across providers are not equivalent.', '',
+              '### Open-weight model candidates', '',
+              f'{len(open_weight)} current open-weight release(s), one highest-scoring evaluated variant per release, ordered by Intelligence Index; unscored models follow scored models. '
+              'No hardware profile is applied in this public snapshot; combine with a private profile locally to estimate weight memory.', '',
+              '| Evaluated model | Creator | Total B params | Active B params | Intelligence Index | AA-Omniscience | Hallucination rate | License |',
+              '|---|---|---:|---:|---:|---:|---:|---|']
+    for m in open_weight:
+        score = metric(m['intelligence']) + ('*' if m['estimated_score'] else '')
+        license_name = cell(m['license']) if m.get('license') else '—'
+        lines.append(
+            f'| {model_link(m)} | {cell(m["creator"])} | {metric(m["parameters_billion"])} | '
+            f'{metric(m.get("active_parameters_billion"))} | {score} | {metric(m.get("omniscience"))} | '
+            f'{percent(m.get("hallucination_rate"))} | {license_name} |'
+        )
+    unknown_size = families([m for m in models if m['open_weights'] and not m['parameters_billion']])
+    if unknown_size:
+        lines += ['', 'Open-weight releases with unknown total parameter counts: ' + ', '.join(model_link(m) for m in sorted(unknown_size, key=lambda m: m['name'])) + '.']
+    lines += ['', 'See `docs/model-guidance.md` for how to combine this public snapshot with a private local profile. '
+              'Benchmark evidence never changes client defaults automatically.', END]
+    return '\n'.join(lines)
+
+
+def build_public_export(snapshot, rubric_text=None, source_commit=None):
+    """Build sanitized public export files and normalized content digest in memory."""
+    clean = sanitize_snapshot(snapshot)
+    if source_commit is not None and (not isinstance(source_commit, str) or not COMMIT_SHA.fullmatch(source_commit)):
+        raise RefreshError('Source commit must be a lowercase hexadecimal Git SHA')
+    guidance_md = '# Public model guidance\n\n' + render_public(clean) + '\n'
+    files = {
+        'snapshot.json': json.dumps(clean, indent=2, sort_keys=True, ensure_ascii=False, allow_nan=False) + '\n',
+        'model-guidance.md': guidance_md,
+    }
+    if rubric_text is not None:
+        if not isinstance(rubric_text, str) or not rubric_text.strip():
+            raise RefreshError('Rubric text must be nonempty')
+        files['models.md'] = rubric_text.rstrip('\n') + '\n'
+    normalized_guidance = CATALOG_DATE_LINE.sub('Catalog checked <date>.', guidance_md, count=1)
+    digest_payload = {
+        'schema': 1,
+        'source': clean['source'],
+        'complete': clean['complete'],
+        'models': clean['models'],
+        'guidance_markdown': normalized_guidance,
+        'rubric': files.get('models.md'),
+    }
+    digest_bytes = json.dumps(
+        digest_payload, sort_keys=True, separators=(',', ':'),
+        ensure_ascii=False, allow_nan=False,
+    ).encode('utf-8')
+    content_digest = 'sha256:' + hashlib.sha256(digest_bytes).hexdigest()
+    catalog_date = datetime.fromisoformat(clean['fetched_at']).date().isoformat()
+    metadata = {
+        'schema': 1,
+        'source': clean['source'],
+        'source_commit': source_commit,
+        'fetched_at': clean['fetched_at'],
+        'catalog_date': catalog_date,
+        'content_digest': content_digest,
+        'model_count': len(clean['models']),
+        'in_scope_count': sum(1 for m in clean['models'] if in_scope(m)),
+        'files': sorted(files),
+    }
+    files['metadata.json'] = json.dumps(metadata, indent=2, sort_keys=True, ensure_ascii=False, allow_nan=False) + '\n'
+    return files, metadata
+
+
+def export_public(snapshot, export_dir, rubric_text=None, source_commit=None):
+    """Validate and atomically write sanitized public artifacts outside Git."""
+    export_dir = outside_git(export_dir)
+    if export_dir.exists() and not export_dir.is_dir():
+        raise RefreshError('Public export destination must be a directory')
+    files, metadata = build_public_export(snapshot, rubric_text=rubric_text, source_commit=source_commit)
+    for name, content in sorted(files.items()):
+        atomic_write(export_dir / name, content)
+    return metadata
+
+
 def replace_section(before, section):
     if START not in before and END not in before:
         return before.rstrip() + '\n\n' + section + '\n'
@@ -506,9 +663,12 @@ def parser():
     p.add_argument('--workers', type=int, choices=range(1, 9), default=4)
     p.add_argument('--timeout', type=float, default=30)
     p.add_argument('--detail-max-age', type=float, default=24, help='Hours to reuse detail metadata; 0 refetches all detail pages')
+    p.add_argument('--rubric', type=Path, help='Optional public rubric Markdown file for --export-public')
+    p.add_argument('--source-commit', help='Source commit SHA recorded in public export metadata.json')
     mode = p.add_mutually_exclusive_group()
     mode.add_argument('--apply', action='store_true', help='Save the private generated report')
     mode.add_argument('--check', action='store_true', help='Exit 1 when reference evidence differs, 0 when current')
+    mode.add_argument('--export-public', type=Path, help='Export sanitized public JSON, Markdown and metadata to an external directory')
     return p
 
 
@@ -517,6 +677,33 @@ def main(argv=None):
     try:
         if not math.isfinite(args.timeout) or args.timeout <= 0 or not math.isfinite(args.detail_max_age) or args.detail_max_age < 0:
             raise RefreshError('Timeout must be positive; detail max age must be nonnegative')
+        progress = lambda message: print(message, file=sys.stderr, flush=True)
+        if args.export_public is not None:
+            if args.hardware is not None:
+                raise RefreshError('Public export cannot use a hardware profile')
+            if args.reference is not None or args.diff:
+                raise RefreshError('--output and --diff cannot be combined with --export-public')
+            if args.source_commit is not None and not COMMIT_SHA.fullmatch(args.source_commit):
+                raise RefreshError('Source commit must be a lowercase hexadecimal Git SHA')
+            export_dir = outside_git(args.export_public)
+            if export_dir.exists() and not export_dir.is_dir():
+                raise RefreshError('Public export destination must be a directory')
+            if args.cache:
+                args.cache = outside_git(args.cache)
+            else:
+                root = context_root(args.context_dir)
+                args.cache = private_path(root, root / 'cache/artificial-analysis.json')
+            if args.cache.resolve() == export_dir.resolve() or export_dir.resolve() in args.cache.resolve().parents:
+                raise RefreshError('Cache path must be separate from the public export directory')
+            rubric_text = args.rubric.read_text(encoding='utf-8') if args.rubric is not None else None
+            if rubric_text is not None and not rubric_text.strip():
+                raise RefreshError('Rubric file must be nonempty')
+            snapshot = load_snapshot(args.cache) if args.offline else refresh(args.cache, args.timeout, args.workers, args.detail_max_age, progress=progress)
+            metadata = export_public(snapshot, export_dir, rubric_text=rubric_text, source_commit=args.source_commit)
+            print(f'Exported public model guidance ({metadata["catalog_date"]}, {metadata["content_digest"]}).')
+            return 0
+        if args.rubric is not None or args.source_commit is not None:
+            raise RefreshError('--rubric and --source-commit require --export-public')
         root = context_root(args.context_dir)
         args.reference = outside_git(args.reference) if args.reference else private_path(root, root / 'generated/model-guidance.md')
         args.cache = outside_git(args.cache) if args.cache else private_path(root, root / 'cache/artificial-analysis.json')
@@ -533,7 +720,6 @@ def main(argv=None):
         machines = load_hardware(hardware) if hardware.exists() else []
         if not hardware.exists():
             print('Hardware is unknown; use context setup to add a private profile.', file=sys.stderr)
-        progress = lambda message: print(message, file=sys.stderr, flush=True)
         snapshot = load_snapshot(args.cache) if args.offline else refresh(args.cache, args.timeout, args.workers, args.detail_max_age, progress=progress)
         after = replace_section(before, render(snapshot, machines, args.bits))
         if before == after:

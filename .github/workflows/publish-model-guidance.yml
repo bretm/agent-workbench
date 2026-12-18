@@ -1,0 +1,157 @@
+name: Publish model guidance
+
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  push:
+    branches: [main]
+    paths:
+      - reference/models.md
+      - workbench/model_guidance.py
+      - .github/workflows/publish-model-guidance.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-model-guidance
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Export and publish public snapshot
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+
+      - name: Fetch and export sanitized public model guidance
+        env:
+          AWB_CONTEXT_DIR: ${{ runner.temp }}/awb-public-context
+        run: |
+          set -euo pipefail
+          mkdir -p "$AWB_CONTEXT_DIR" "$RUNNER_TEMP/awb-public-export"
+          python3 -m workbench.model_guidance \
+            --context-dir "$AWB_CONTEXT_DIR" \
+            --cache "$RUNNER_TEMP/awb-public-cache/artificial-analysis.json" \
+            --export-public "$RUNNER_TEMP/awb-public-export" \
+            --rubric reference/models.md \
+            --source-commit "$GITHUB_SHA"
+
+      - name: Publish changed snapshot to model-guidance-data
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DATA_BRANCH: model-guidance-data
+          EXPORT_DIR: ${{ runner.temp }}/awb-public-export
+          DATA_DIR: ${{ runner.temp }}/awb-data-branch
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          import sys
+
+          from workbench import model_guidance as mg
+
+          export_dir = Path(os.environ['EXPORT_DIR'])
+          metadata = json.loads((export_dir / 'metadata.json').read_text(encoding='utf-8'))
+          expected_files = ['model-guidance.md', 'models.md', 'snapshot.json']
+          if metadata.get('schema') != 1 or metadata.get('files') != expected_files:
+              raise SystemExit('Unexpected public export metadata layout')
+          digest = metadata.get('content_digest', '')
+          if not isinstance(digest, str) or not digest.startswith('sha256:') or len(digest) != 71:
+              raise SystemExit('Invalid content digest in public export metadata')
+          for name in expected_files:
+              content = (export_dir / name).read_text(encoding='utf-8')
+              if not content.strip():
+                  raise SystemExit(f'Empty public export artifact: {name}')
+          snapshot = json.loads((export_dir / 'snapshot.json').read_text(encoding='utf-8'))
+          if snapshot.get('complete') is not True:
+              raise SystemExit('Refusing to publish incomplete snapshot')
+          expected_root = {'schema', 'source', 'fetched_at', 'complete', 'models'}
+          if set(snapshot) != expected_root:
+              raise SystemExit('Unexpected top-level keys in sanitized snapshot')
+          allowed_model = set(mg.PUBLIC_MODEL_FIELDS)
+          for model in snapshot['models']:
+              if not isinstance(model, dict) or set(model) != allowed_model:
+                  raise SystemExit('Unexpected model keys in sanitized snapshot')
+          PY
+
+          rm -rf "$DATA_DIR"
+          git init -b "$DATA_BRANCH" "$DATA_DIR"
+          git -C "$DATA_DIR" remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          auth_header="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
+
+          if git -C "$DATA_DIR" \
+               -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${auth_header}" \
+               ls-remote --exit-code --heads origin "$DATA_BRANCH" >/dev/null 2>"$RUNNER_TEMP/ls-remote.err"; then
+            git -C "$DATA_DIR" \
+              -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${auth_header}" \
+              fetch --depth 1 origin "$DATA_BRANCH"
+            git -C "$DATA_DIR" checkout -B "$DATA_BRANCH" FETCH_HEAD
+          else
+            status=$?
+            if [ "$status" -ne 2 ]; then
+              cat "$RUNNER_TEMP/ls-remote.err" >&2
+              exit "$status"
+            fi
+          fi
+
+          should_publish="$(python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          export_dir = Path(os.environ['EXPORT_DIR'])
+          data_dir = Path(os.environ['DATA_DIR'])
+          new_meta = json.loads((export_dir / 'metadata.json').read_text(encoding='utf-8'))
+          prev_meta_path = data_dir / 'metadata.json'
+          if not prev_meta_path.exists():
+              print('yes')
+              raise SystemExit(0)
+          try:
+              prev_meta = json.loads(prev_meta_path.read_text(encoding='utf-8'))
+          except ValueError:
+              print('yes')
+              raise SystemExit(0)
+          if prev_meta.get('content_digest') != new_meta.get('content_digest'):
+              print('yes')
+              raise SystemExit(0)
+          if prev_meta.get('files') != new_meta.get('files'):
+              print('yes')
+              raise SystemExit(0)
+          if not all((data_dir / name).is_file() for name in new_meta['files']):
+              print('yes')
+              raise SystemExit(0)
+          print('no')
+          PY
+          )"
+
+          if [ "$should_publish" != 'yes' ]; then
+            echo "Published model guidance is unchanged; skipping commit."
+            exit 0
+          fi
+
+          find "$DATA_DIR" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp "$EXPORT_DIR/snapshot.json" "$EXPORT_DIR/model-guidance.md" "$EXPORT_DIR/models.md" "$EXPORT_DIR/metadata.json" "$DATA_DIR/"
+
+          catalog_date="$(python3 -c "import json, os; print(json.loads(open(os.environ['EXPORT_DIR'] + '/metadata.json').read())['catalog_date'])")"
+          short_sha="${GITHUB_SHA:0:7}"
+
+          git -C "$DATA_DIR" config user.name 'github-actions[bot]'
+          git -C "$DATA_DIR" config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git -C "$DATA_DIR" add -A
+          git -C "$DATA_DIR" commit -m "Update public model guidance (${catalog_date}, ${short_sha})"
+          git -C "$DATA_DIR" \
+            -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${auth_header}" \
+            push origin "HEAD:refs/heads/${DATA_BRANCH}"

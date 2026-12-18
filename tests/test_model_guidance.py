@@ -3,6 +3,7 @@ from contextlib import redirect_stderr, redirect_stdout
 import io
 import json
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -355,6 +356,139 @@ class ModelGuidanceTests(unittest.TestCase):
             result = mg.refresh(cache, fetch=fetch, detail_max_age=1_000_000)
             self.assertGreater(len(calls), 2)
             self.assertEqual(next(m for m in result['models'] if m['slug'] == 'gemini')['hallucination_rate'], 0.14)
+
+    def test_sanitize_snapshot_strips_local_fields_and_rejects_bad_or_incomplete_data(self):
+        dirty = snapshot([
+            raw('sol', omniscience=43.2, omniscienceHallucinationRate=0.2),
+            raw('claude', 'Anthropic'),
+            raw('gemini', 'Google'),
+            raw('local', 'Other', isOpenWeights=True, parameters=27,
+                inferenceParametersActiveBillions=4, licenseName='Apache-2.0',
+                modelWeightsSourceUrl='https://example.com/weights'),
+        ])
+        dirty['hardware'] = {'machines': [{'name': 'private-box'}]}
+        dirty['notes'] = 'personal preference'
+        for m in dirty['models']:
+            m['detail_checked_at'] = '2026-10-20T12:00:00+00:00'
+            m['private_note'] = 'do not publish'
+            m['account'] = 'example-account'
+        clean = mg.sanitize_snapshot(dirty)
+        self.assertEqual(set(clean), {'schema', 'source', 'fetched_at', 'complete', 'models'})
+        self.assertEqual([m['slug'] for m in clean['models']], ['claude', 'gemini', 'local', 'sol'])
+        for m in clean['models']:
+            self.assertEqual(set(m), set(mg.PUBLIC_MODEL_FIELDS))
+        text = json.dumps(clean)
+        for forbidden in ('private-box', 'personal preference', 'detail_checked_at', 'private_note', 'example-account'):
+            self.assertNotIn(forbidden, text)
+        incomplete = {**dirty, 'complete': False}
+        with self.assertRaises(mg.RefreshError):
+            mg.sanitize_snapshot(incomplete)
+        bad_active = snapshot()
+        bad_active['models'][3]['active_parameters_billion'] = True
+        with self.assertRaises(mg.RefreshError):
+            mg.sanitize_snapshot(bad_active)
+        bad_license = snapshot()
+        bad_license['models'][3]['license'] = ['MIT']
+        with self.assertRaises(mg.RefreshError):
+            mg.sanitize_snapshot(bad_license)
+        only_one = snapshot([raw('sol')])
+        with self.assertRaises(mg.RefreshError):
+            mg.sanitize_snapshot(only_one)
+
+    def test_render_public_omits_private_hardware_and_escapes_fields(self):
+        records = catalog() + [
+            raw('moe', 'OpenCreator', isOpenWeights=True, parameters=120,
+                inferenceParametersActiveBillions=12, licenseName='MIT | <tag>'),
+            raw('unknown-size', 'Other', isOpenWeights=True, name='Mystery <model>'),
+        ]
+        doc = mg.render_public(snapshot(records))
+        self.assertIn('## Public model evidence', doc)
+        self.assertIn('### Hosted provider candidates', doc)
+        self.assertIn('### Open-weight model candidates', doc)
+        self.assertIn('MIT &#124; &lt;tag&gt;', doc)
+        self.assertIn('Open-weight releases with unknown total parameter counts:', doc)
+        self.assertIn('Mystery &lt;model&gt;', doc)
+        self.assertNotIn('No machine profiles configured', doc)
+        self.assertNotIn('This private report contains local recommendations', doc)
+
+    def test_public_export_digest_ignores_volatile_timestamps_and_tracks_content(self):
+        rubric = '# Rubric\n\nChoose carefully.\n'
+        sha_a = 'a' * 40
+        sha_b = 'b' * 40
+        first_snap = snapshot(fetched_at='2026-10-20T06:17:00+00:00')
+        first_snap['models'][0]['detail_checked_at'] = '2026-10-20T06:17:00+00:00'
+        second_snap = snapshot(fetched_at='2026-10-21T06:17:00+00:00')
+        second_snap['models'][0]['detail_checked_at'] = '2026-10-21T06:17:00+00:00'
+        files_a, meta_a = mg.build_public_export(first_snap, rubric_text=rubric, source_commit=sha_a)
+        files_b, meta_b = mg.build_public_export(second_snap, rubric_text=rubric, source_commit=sha_b)
+        self.assertEqual(meta_a['content_digest'], meta_b['content_digest'])
+        self.assertEqual(meta_a['files'], ['model-guidance.md', 'models.md', 'snapshot.json'])
+        self.assertEqual(meta_a['source_commit'], sha_a)
+        self.assertEqual(meta_b['catalog_date'], '2026-10-21')
+        self.assertEqual(files_a['models.md'], rubric)
+        self.assertIn('Catalog checked 2026-10-20.', files_a['model-guidance.md'])
+        self.assertIn('Catalog checked 2026-10-21.', files_b['model-guidance.md'])
+
+        changed_score = snapshot(fetched_at='2026-10-21T06:17:00+00:00')
+        changed_score['models'][0]['intelligence'] = 62
+        _, meta_score = mg.build_public_export(changed_score, rubric_text=rubric, source_commit=sha_b)
+        self.assertNotEqual(meta_score['content_digest'], meta_b['content_digest'])
+
+        _, meta_rubric = mg.build_public_export(second_snap, rubric_text='# Rubric\n\nUpdated.\n', source_commit=sha_b)
+        self.assertNotEqual(meta_rubric['content_digest'], meta_b['content_digest'])
+
+    def test_export_public_fails_closed_before_writing_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory) / 'export'
+            with self.assertRaises(mg.RefreshError):
+                mg.export_public(snapshot(complete=False), out, rubric_text='# Rubric\n')
+            with self.assertRaises(mg.RefreshError):
+                mg.export_public(snapshot(), out, rubric_text='   ')
+            with self.assertRaises(mg.RefreshError):
+                mg.export_public(snapshot(), out, rubric_text='# Rubric\n', source_commit='not-a-sha')
+            self.assertFalse(out.exists())
+            repo = Path(directory) / 'repo'
+            subprocess.run(['git', 'init', str(repo)], check=True, capture_output=True)
+            with self.assertRaises(ValueError):
+                mg.export_public(snapshot(), repo / 'public', rubric_text='# Rubric\n')
+            self.assertFalse((repo / 'public').exists())
+
+    def test_cli_export_public_offline_and_flag_guards(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            cache = root / 'cache.json'
+            export_dir = root / 'export'
+            rubric = root / 'models.md'
+            hardware = root / 'hardware.json'
+            cache.write_text(json.dumps(snapshot()))
+            rubric.write_text('# Generic Rubric\n')
+            hardware.write_text(json.dumps({'schema': 1, 'machines': []}))
+            sha = '0123456789abcdef0123456789abcdef01234567'
+            with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()), patch.object(mg, 'fetch_page', side_effect=AssertionError('offline network access')):
+                rc = mg.main(['--cache', str(cache), '--export-public', str(export_dir),
+                              '--rubric', str(rubric), '--source-commit', sha, '--offline'])
+                self.assertEqual(rc, 0)
+            self.assertEqual(sorted(p.name for p in export_dir.iterdir()),
+                             ['metadata.json', 'model-guidance.md', 'models.md', 'snapshot.json'])
+            meta = json.loads((export_dir / 'metadata.json').read_text())
+            self.assertEqual(meta['source_commit'], sha)
+            self.assertTrue(meta['content_digest'].startswith('sha256:'))
+            self.assertEqual((export_dir / 'models.md').read_text(), '# Generic Rubric\n')
+
+            with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()), patch.object(mg, 'refresh', side_effect=AssertionError('unexpected fetch')):
+                self.assertEqual(mg.main(['--cache', str(cache), '--export-public', str(export_dir), '--hardware', str(hardware)]), 2)
+                self.assertEqual(mg.main(['--cache', str(cache), '--export-public', str(export_dir), '--output', str(root / 'out.md')]), 2)
+                self.assertEqual(mg.main(['--cache', str(cache), '--export-public', str(export_dir), '--diff']), 2)
+                self.assertEqual(mg.main(['--cache', str(cache), '--export-public', str(export_dir), '--source-commit', 'XYZ']), 2)
+                self.assertEqual(mg.main(['--rubric', str(rubric)]), 2)
+                self.assertEqual(mg.main(['--source-commit', sha]), 2)
+
+            # Incomplete cached snapshot preserves previously exported files.
+            before_meta = (export_dir / 'metadata.json').read_bytes()
+            cache.write_text(json.dumps(snapshot(complete=False)))
+            with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                self.assertEqual(mg.main(['--cache', str(cache), '--export-public', str(export_dir), '--offline']), 2)
+            self.assertEqual((export_dir / 'metadata.json').read_bytes(), before_meta)
 
 
 if __name__ == '__main__':
