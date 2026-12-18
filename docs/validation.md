@@ -2,6 +2,12 @@
 
 Dated entries describe checks and policy at the time; they are not current workflow instructions. Use the [work-record policy](../reference/work-records.md) and source skills for current issue and prompt maintenance.
 
+## Codex 0.179.0 and Antigravity 1.6.0 reverification
+
+Checked 2026-12-18. Reverified Codex **0.179.0**, Claude Code **2.1.332** (unchanged) and Antigravity CLI **1.6.0** in a temporary home and disposable Git repository using staged candidate pins and real client binaries (with a temporary copy of `agy` first on `PATH`). Installer validation, preview (zero writes), install, check, uninstall and reinstall passed with zero conflicts. Codex app-server `skills/list` discovered all nine workbench skills once and enabled at user scope with zero errors alongside six bundled system skills. Antigravity's native `agy -p /skills` listed all 16 unique skills (all nine workbench skills alongside seven bundled skills) and `agy -p /permissions` displayed the global `read_file(<home>/.agents)` allow rule. Claude Code's credential-free run stopped at missing login. No inference or credential changes were requested. These probes establish installer, discovery and permission-loading compatibility, not runtime instruction obedience.
+
+All **155 tests pass** with `python3 -m unittest discover -s tests -v`; `python3 awb.py validate` and `git diff --check` pass.
+
 ## Model guidance hallucination tracking and client reverification
 
 Checked 2026-12-15. Updated `workbench/model_guidance.py` for Artificial Analysis's leaderboard schema change (keying summary records by `id` and `release.slug` and fetching per-release detail pages), added AA-Omniscience Index and hallucination-rate caching and table columns to private comparison reports, and updated `reference/models.md` with factual-calibration/hallucination guidance and 3D/spatial capability selection.
