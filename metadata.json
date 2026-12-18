@@ -1,0 +1,15 @@
+{
+  "catalog_date": "2026-12-18",
+  "content_digest": "sha256:dc96a31ea49a8355fd3062ff4c2faf699aab2c86c835ccfbf27c703844270f93",
+  "fetched_at": "2026-12-18T19:44:38.518465+00:00",
+  "files": [
+    "model-guidance.md",
+    "models.md",
+    "snapshot.json"
+  ],
+  "in_scope_count": 254,
+  "model_count": 309,
+  "schema": 1,
+  "source": "https://artificialanalysis.ai/models",
+  "source_commit": "a5f995d72ce04bf0ae7981338f6ada04ed08a260"
+}
