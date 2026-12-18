@@ -52,13 +52,15 @@ If you choose to opt in to narrower user-owned allow rules, keep the same bounda
 
 | Category | Commands | Notes |
 |---|---|---|
-| Safe opt-in auto-allow (local/read-only) | `git status`, `git diff`, `git log`, `git show`, `git rev-parse`; `gh pr view`/`list`/`checks`, `gh run list`/`view`, `gh issue view` | Claude Code already treats many local read-only commands (including read-only `git`) as pre-approved inside the working directory, with exceptions such as `cd` + `git` or unquoted globs. |
-| Conditional opt-in | `kubectl describe`, `kubectl logs`, `kubectl get` | `kubectl describe` and `kubectl logs` are lower risk; `kubectl get` is conditional because RBAC may expose secrets (for example, `kubectl get secret` or Secret fields embedded in other resources). |
-| Keep on Ask (mutating/remote) | `ssh`, `scp`, `kubectl apply`/`patch`/`annotate`/`delete`/`exec`/`rollout`, `git push`/`reset`/`clean`/`rebase`, `gh pr merge`/`close`/`api`, `sudo`, `umount` | Leave these requiring explicit confirmation; do not add broad binary-level allow rules such as `command(git)` or `Bash(gh *)`. |
+| Safe opt-in auto-allow (local/read-only) | `git status`, `git diff`, `git log`, `git show`, `git rev-parse`; `gh pr view`/`list`/`checks`, `gh run list`/`view`, `gh issue view` | Claude Code already treats many local read-only commands (including read-only `git`) as pre-approved inside the working directory, with exceptions such as `cd` + `git`, read-only `git` in another repo after `cd` (v2.1.325+), and unquoted globs on commands with write-/exec-capable flags (`find`, `sort`, `sed`, `git`). |
+| Conditional opt-in | `kubectl describe`, `kubectl logs`, `kubectl get` | `kubectl describe` and `kubectl logs` are lower risk (though logs can still contain secrets if an application logs sensitive data); `kubectl get` is conditional because RBAC may expose secrets (for example, `kubectl get secret` or Secret fields embedded in other resources). |
+| Keep on Ask (mutating/remote) | `ssh`, `scp`, `kubectl apply`/`patch`/`annotate`/`delete`/`exec`/`rollout`, `git push`/`reset`/`clean`/`rebase`, `gh pr merge`/`close`/`api`, `sudo`, `umount` | Leave these and other omitted commands (such as `git add`, `git commit`, and `gh pr create`) requiring explicit confirmation; do not add broad binary-level allow rules such as `command(git)` or `Bash(gh *)`. |
+
+Prefix allow rules are not a standalone read-only security boundary: `git log`, `git diff`, and `git show` accept `--output=<file>`, `--ext-diff`, and `--textconv` (and `git diff --no-index` reads outside the repository), while `gh pr`/`issue`/`run` accept `-R`/`--repo` (other token-accessible repos), `--web`, `--watch`, and `gh run view --log`. Pair prefix rules with OS sandboxing and write restrictions, especially where a grant also covers unsandboxed execution.
 
 ### Verified opt-in syntax by client
 
-These snippets reflect each client's documented format for the verified adapter versions. Apply them only to your own user-level configuration; the workbench installer does not manage shell allowlists.
+These snippets reflect each client's documented format for the verified adapter versions. Apply them only to your own user-level or local-only configuration; the workbench installer does not manage shell allowlists.
 
 - **Codex 0.179.0** (`~/.codex/rules/default.rules`, Starlark `prefix_rule()` — [rules docs](https://learn.chatgpt.com/docs/agent-configuration/rules)):
   ```python
@@ -79,9 +81,9 @@ These snippets reflect each client's documented format for the verified adapter 
       decision = "allow",
   )
   ```
-  Precedence is `forbidden` > `prompt` > `allow`. Codex splits linear chains of plain words joined by `&&`, `||`, `;`, or `|`, but does not split redirection (`>`, `>>`, `<`), substitutions (`$(...)`), env assignments (`FOO=bar`), globs (`*`, `?`), or control flow (`if`, `for`). Check rules offline with `codex execpolicy check --rules ~/.codex/rules/default.rules -- git status`.
+  Precedence is `forbidden` > `prompt` > `allow`. Codex splits linear chains of plain words joined by `&&`, `||`, `;`, or `|`, but does not split commands using features such as redirection (`>`, `>>`, `<`), substitutions (`$(...)`), env assignments (`FOO=bar`), globs (`*`, `?`), or control flow (`if`, `for`). Exact prefix order matters (for example, `git -C <dir> status` does not match). Check rules offline with `codex execpolicy check --rules ~/.codex/rules/default.rules -- git status`.
 
-- **Claude Code 2.1.332** (`~/.claude/settings.json` or `.claude/settings.local.json` — [permissions docs](https://code.claude.com/docs/en/permissions)):
+- **Claude Code 2.1.332** (`~/.claude/settings.json` for user-level rules, or repo-local `.claude/settings.local.json` which resolves through linked worktrees to the main checkout root — [permissions docs](https://code.claude.com/docs/en/permissions)):
   ```json
   {
     "permissions": {
@@ -123,18 +125,18 @@ These snippets reflect each client's documented format for the verified adapter 
     }
   }
   ```
-  Precedence is `Deny` > `Ask` > `Allow`. Literal `command(prefix)` rules match word-by-word on POSIX shells (or use `command(regex:<pattern>)`). `command(...)` covers matching commands both inside and outside the terminal sandbox.
+  Precedence is `Deny` > `Ask` > `Allow`. Literal `command(prefix)` rules match word-by-word on POSIX shells (or use `command(regex:<pattern>)`). `command(...)` covers matching commands both inside and outside the terminal sandbox. On POSIX, setting execution-hijacking environment variables (such as `PATH`, `HOME`, `LD_*`, `GIT_CONFIG*`, `GIT_SSH_COMMAND`, or `GIT_EXTERNAL_DIFF`) forces a full-line exact match; Windows shells (`PowerShell`, `pwsh`, `cmd`) require exact match by default (v1.5.8+). Antigravity's App docs additionally note that standard composition (`|`, `&&`, `||`, `;`, simple redirects) prefix-matches while `$(...)`, backticks, `<(...)`, and flags like `git -c core.pager=...` force an exact match.
 
 ### Linked-worktree sandbox caveat
 
 A linked Git worktree stores its `.git` file as a pointer into the main repository's `.git/worktrees/<name>` directory. Under a terminal sandbox that mounts only the worktree root:
 
-- `read_file(...)` grants affect file-read tools, not shell sandbox mounts, so shell `git` commands may still need to run outside the sandbox to reach the shared gitdir.
-- Globally mounting or granting write access to a main repository's `.git` directory weakens isolation because Git config, hooks, and metadata are shared across every worktree.
+- Unlike file-tool-only rules in other clients (such as Claude Code `Read`/`Edit`), Antigravity's [terminal sandbox](https://antigravity.google/docs/sandbox) mounts `read_file(...)` paths **read-only** and `write_file(...)` paths **read-write**. A `read_file(...)` grant therefore cannot satisfy mutating `git` commands (`commit`, `switch`, `fetch`), which still need write access to the shared gitdir.
+- Globally granting `write_file(...)` or mounting write access to a main repository's `.git` directory weakens isolation because Git config, hooks, and metadata are shared across every worktree.
 - Practical options that preserve boundaries:
   1. Emit unchained `git` commands paired with narrow opt-in read-only rules above so inspection runs smoothly while mutating `git` commands still ask.
   2. Use the client's native worktree workflow when available so the client manages gitdir visibility itself.
-  3. Opt into the client's `Auto` permission mode/preset if you prefer automated checks for commands that leave the sandbox.
+  3. Use a client's automated permission-review mode where offered (Antigravity CLI defaults to `auto` on eligible individual accounts; Claude Code offers `auto` mode with a classifier; Codex relies on sandbox plus `prefix_rule` policies).
 
 ## Add another harness
 

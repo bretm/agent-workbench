@@ -30,7 +30,7 @@ Use the installed private-context pointer for relevant personal facts and prefer
 
 ## Terminal and Git hygiene
 
-Invoke one command per shell call so permission and prefix-based approval rules can match each action cleanly. Avoid `&&`, `;`, `||`, `for` loops, command substitution (`$(...)`), variable expansion (`$VAR`), process substitution (`<(...)`), and inline waits (`sleep`, `timeout`).
+Invoke one command per shell call so permission and prefix-based approval rules can match each action cleanly. Avoid `&&`, `;` (except short read-only checks in one SSH call below), `||`, `for` loops, command substitution (`$(...)`), variable expansion (`$VAR`), process substitution (`<(...)`), shell redirection (`>`, `>>`, `<`), and inline waits (`sleep`, `timeout`).
 
 - **Lookup, then act:** run target discovery first, then issue one plain call per target with literal names.
   - Bad: `for p in $(kubectl get pods -l app=worker -o name); do kubectl exec "$p" -- id; done`
@@ -41,13 +41,13 @@ Invoke one command per shell call so permission and prefix-based approval rules 
 - **Separate mutate, wait, and check:** run the mutation, wait outside the shell (or report when a user/tool timer is needed), then run each status check separately.
   - Bad: `kubectl annotate pod worker-a note=check && sleep 10 && kubectl get pod worker-a`
   - Good: run `kubectl annotate pod worker-a note=check`, wait between calls without `sleep`/`timeout`, then run `kubectl get pod worker-a`.
-- **Multi-line PR or comment bodies:** write the text to a plain temporary file with your file-write tool (or plain file), then pass `--body-file <path>` in a separate command.
+- **Multi-line PR or comment bodies:** write the text to a task-specific temporary file using your file-write tool (or a separate plain file-creation step when no file-write tool is available), pass `--body-file <path>` in a separate command, and remove the file afterward when appropriate.
   - Bad: `git push && gh pr create --title "Fix" --body $'Summary\nDetails'` or `gh pr create --body-file <(printf ...)`
-  - Good: write `/tmp/pr-body.md`, run `git push`, then run `gh pr create --title "Fix" --body-file /tmp/pr-body.md`.
-- **One host per SSH call:** put each host in its own `ssh` call and never chain mutating commands inside a remote command string. Short read-only checks on the same host may stay together in one remote string to avoid extra round trips.
+  - Good: write `/tmp/<topic>-pr-body.md`, run `git push`, then run `gh pr create --title "Fix" --body-file /tmp/<topic>-pr-body.md`.
+- **One host per SSH call:** put each host in its own `ssh` call and never chain mutating commands inside a remote command string. Short read-only checks on the same host may stay together (separated by `;`) in one remote string to avoid extra round trips.
   - Bad: `ssh node-a.example.com "systemctl restart app && systemctl status app"`
   - Good: run `ssh node-a.example.com "systemctl restart app"`, then `ssh node-a.example.com "systemctl status app"` (and separate calls for `node-b.example.com`).
 - **Pre-flight checks:**
-  - Branch from remote refs with `--no-track` (`git switch --no-track -c topic-branch origin/main`) so the new branch does not accidentally track the base branch.
+  - Branch from remote refs with `--no-track` (`git switch --no-track -c topic-branch origin/main`, running `git fetch` separately first if the remote ref may be stale) so the new branch does not accidentally track the base branch.
   - Query resource names, column names, and repository branch/hook rules once before mutating rather than guessing and retrying.
   - Do not probe paths already known to be hung or dead (for example, avoid `[ -d /mnt/stale ]` before `umount -l /mnt/stale`).
