@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "executable": "codex",
-  "verified_version": "0.177.4",
+  "verified_version": "0.179.0",
   "home_directory": ".codex",
   "home_environment": "CODEX_HOME",
   "vinge_mcp": {
