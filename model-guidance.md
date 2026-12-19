@@ -3,7 +3,7 @@
 <!-- artificial-analysis:begin -->
 ## Public model evidence
 
-Catalog checked 2026-12-18. Source: [Artificial Analysis](https://artificialanalysis.ai/models) and its [public leaderboard](https://artificialanalysis.ai/leaderboards/models). This sanitized public snapshot covers 309 public leaderboard records, including 254 current records from OpenAI, Anthropic, Google or open-weight creators. Models absent from that catalog are outside this snapshot.
+Catalog checked 2026-12-19. Source: [Artificial Analysis](https://artificialanalysis.ai/models) and its [public leaderboard](https://artificialanalysis.ai/leaderboards/models). This sanitized public snapshot covers 309 public leaderboard records, including 254 current records from OpenAI, Anthropic, Google or open-weight creators. Models absent from that catalog are outside this snapshot.
 
 Only public benchmark evidence is included here. Personal hardware profiles, provider accounts, subscriptions, and quota preferences remain private and outside Git. The Intelligence Index measures broad benchmark performance; it does not establish coding-agent reliability, client support or account access. AA-Omniscience (-100 to 100, higher is better) and Hallucination rate (lower is better; wrong guesses on knowledge gaps instead of abstaining) measure factual reliability—weigh them alongside Intelligence Index when a task relies on recall, research, spec verification, or prose accuracy rather than compiler or test checks. Evaluated settings in model names are benchmark variants, not verified launch identifiers or supported effort settings.
 
@@ -42,6 +42,8 @@ API benchmark prices are comparison evidence. They do not estimate subscription 
 | [Amazon Ergo](https://artificialanalysis.ai/models/amazon-ergo) | Amazon | 1,100.0 | 55.0 | 34.8 | 19.1 | 22.6% | Amazon Ergo Open Weight License |
 | [Mistral 5 Nano (Max)](https://artificialanalysis.ai/models/mistral-5-0-nano) | Mistral | 95.0 | 7.0 | 33.3 | 5.5 | 17.6% | Mistral 5 Ecosystem Open Weight License |
 | [Tencent Hy4](https://artificialanalysis.ai/models/tencent-hy4) | Tencent | 774.0 | 50.2 | 32.2 | 5.4 | 89.1% | Tencent Hy License |
+| [Muse Glimmer 1.5 (Xhigh)](https://artificialanalysis.ai/models/muse-glimmer-1-5) | Meta | 30.0 | — | 31.0 | -5.9 | 33.9% | Apache 2.0 |
+| [Ling 3.2 Flash](https://artificialanalysis.ai/models/ling-3-2-flash) | InclusionAI | 560.0 | 25.0 | 29.5 | 8.2 | 34.7% | Mit |
 | [ERNIE 5.5 Flash Preview](https://artificialanalysis.ai/models/ernie-5-5-flash) | Baidu | 280.0 | 14.0 | 28.9 | 5.8 | 42.8% | Apache 2.0 |
 | [Inkling 2 Small](https://artificialanalysis.ai/models/inkling-2-small) | Thinking Machines | 594.0 | 17.0 | 27.8 | 16.1 | 26.7% | Apache 2.0 |
 | [MiMo-V2.6-Pro](https://artificialanalysis.ai/models/mimo-v2-6-pro) | Xiaomi | 1,020.0 | 42.0 | 27.4 | -4.5 | 60.2% | MIT |
@@ -55,7 +57,6 @@ API benchmark prices are comparison evidence. They do not estimate subscription 
 | [Command A+](https://artificialanalysis.ai/models/command-a-plus) | Cohere | 218.0 | 25.0 | 5.9 | -2.7 | 13.9% | Apache 2.0 |
 | [North Mini Code](https://artificialanalysis.ai/models/north-mini-code) | Cohere | 30.0 | 3.0 | 3.3 | -49.8 | 83.5% | Apache 2.0 |
 | [Nanbeige4.3-3B](https://artificialanalysis.ai/models/nanbeige4-3-3b) | Nanbeige | 4.2 | — | — | -2.8 | 27.1% | Apache 2.0 |
-| [Ling 3.2 Flash](https://artificialanalysis.ai/models/ling-3-2-flash) | InclusionAI | 560.0 | 25.0 | — | 8.2 | 34.7% | Mit |
 | [MiniCPM5-15B-A2.5B](https://artificialanalysis.ai/models/minicpm5-15b-a2-5b) | OpenBMB | 15.0 | 2.8 | — | -2.3 | 32.6% | Apache 2.0 |
 | [Ling-3.2-air](https://artificialanalysis.ai/models/ling-3-2-air) | InclusionAI | 124.0 | 5.5 | — | -13.4 | 49.3% | MIT |
 | [LingSante-3.1-flash](https://artificialanalysis.ai/models/lingsante-3-1-flash) | InclusionAI | 560.0 | 25.0 | — | — | — | MIT |
@@ -89,7 +90,6 @@ API benchmark prices are comparison evidence. They do not estimate subscription 
 | [K-EXAONE 2.0](https://artificialanalysis.ai/models/k-exaone-2-0) | LG AI Research | 750.0 | 37.0 | — | -11.5 | 30.4% | Apache 2.0 |
 | [A.X-K2](https://artificialanalysis.ai/models/a-x-k2) | SK Telecom | 692.0 | 33.0 | — | -8.0 | 30.9% | Apache 2.0 |
 | [Nemotron 3.5 Lightning](https://artificialanalysis.ai/models/nemotron-3-5-lightning) | NVIDIA | 31.6 | 3.6 | — | -15.7 | 35.7% | OpenMDW-1.1 |
-| [Muse Glimmer (High)](https://artificialanalysis.ai/models/muse-glimmer) | Meta | 30.0 | — | — | -32.2 | 83.6% | Apache 2.0 |
 | [Ling 3.0 Tiny](https://artificialanalysis.ai/models/ling-3-0-tiny) | InclusionAI | 7.9 | 1.3 | — | -15.9 | 86.7% | MIT |
 | [LFM2.5-2.6B](https://artificialanalysis.ai/models/lfm2-5-2-6b) | Liquid AI | 2.7 | — | — | — | — | lfm 1.0 |
 | [G9v3-3B](https://artificialanalysis.ai/models/g9v3-3b) | AI9Stars | 3.0 | — | — | — | — | Apache 2.0 |
