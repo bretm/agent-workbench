@@ -209,13 +209,54 @@ def settings_value(current, change, *, reverse=False):
     old, new = ('after', 'before') if reverse else ('before', 'after')
     text = settings_text(current)
     before, after = change[old], change[new]
+    fmt = change['format']
+    if fmt == 'read-grants':
+        from .status_config import replace_json_member
+        data = permission_data(current)
+        if permission_matches(data, after, set(before) - set(after)):
+            return current
+        if not permission_matches(data, before, set(after) - set(before)):
+            raise Conflict('managed permission changed since transaction')
+        permissions = data.get('permissions', {})
+        rules = [rule for rule in permissions.get('allow', []) if rule not in set(before) - set(after)]
+        rules.extend(rule for rule in after if rule not in before)
+        if rules or change[new + '_allow']:
+            permissions['allow'] = rules
+        else:
+            permissions.pop('allow', None)
+        values = {'permissions': permissions} if permissions or change[new + '_permissions'] else {}
+        text = replace_json_member(text, 'permissions', values)
+    elif fmt in {'status-json', 'status-toml'}:
+        from .status_config import read_values, replace_json_member, replace_toml
+        found = read_values(fmt, text, before.keys() | after.keys())
+        if found == after:
+            return current
+        if found != before:
+            raise Conflict('managed status-line setting changed since transaction')
+        text = (replace_json_member(text, change['key'], after) if fmt == 'status-json' else
+                replace_toml(text, before, after))
+    else:
+        text = _scoped_setting_text(text, change, before, after)
+        if text is None:
+            return current
+    if change[new + '_absent'] and not text.strip():
+        return {'kind': 'absent'}
+    if fmt in {'json', 'status-json', 'read-grants'} and json.loads(text or '{}') == {}:
+        if change[new + '_absent']:
+            return {'kind': 'absent'}
+        if change.get(new + '_empty'):
+            text = ''
+    return file_value(text, current.get('mode', change['mode']))
+
+
+def _scoped_setting_text(text, change, before, after):
     if change['format'] == 'toml-section':
         found = block(text, 'toml-section')
     else:
         from .vinge_config import read_entry
         found = read_entry(change['format'], text)
     if found == after:
-        return current  # Recovery may encounter an unapplied or already reverted change.
+        return None  # Recovery may encounter an unapplied or already reverted change.
     if found != before:
         raise Conflict('managed client setting changed since transaction')
     if change['format'] == 'toml-section':
@@ -230,14 +271,7 @@ def settings_value(current, change, *, reverse=False):
     else:
         from .vinge_config import replace_entry
         text = replace_entry(change['format'], text, after, keep_empty=change.get('keep_empty', False))
-    if change[new + '_absent'] and not text.strip():
-        return {'kind': 'absent'}
-    if change['format'] == 'json' and json.loads(text or '{}') == {}:
-        if change[new + '_absent']:
-            return {'kind': 'absent'}
-        if change.get(new + '_empty'):
-            text = ''
-    return file_value(text, current.get('mode', change['mode']))
+    return text
 
 
 def matches(path, entry):

@@ -4,6 +4,14 @@
   "verified_version": "0.179.0",
   "home_directory": ".codex",
   "home_environment": "CODEX_HOME",
+  "status_line": {
+    "settings_file": "config.toml",
+    "format": "status-toml",
+    "values": {
+      "status_line": ["model-with-reasoning", "current-dir", "permissions", "approval-mode", "context-remaining", "five-hour-limit", "weekly-limit", "git-branch"],
+      "status_line_use_colors": true
+    }
+  },
   "vinge_mcp": {
     "format": "toml",
     "settings_file": "config.toml",

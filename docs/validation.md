@@ -24,6 +24,10 @@ Notes and limits: single-turn prompts on light models do not measure multi-turn 
 
 All **161 tests** passed on `fe978c5` with `python3 -m unittest discover -s tests -v`. After review edits to the prose and documentation, `test_agreements.py` (2 tests), `python3 awb.py validate`, `git diff --check`, and checks of all **25 local Markdown links and anchors** in the four modified files pass.
 
+## Opt-in status line
+
+Verified with Codex **0.179.0**, Claude Code **2.1.332** and Antigravity CLI **1.6.1**. Using the real binaries for version detection, a disposable home passed the read-only install preview, opt-in apply, check, disable, rollback, check and uninstall. Regression tests also run Claude's generated command against a synthetic session and a disposable Git repository, exercise restoration of prior preferences and verify Antigravity recovery when native indicators and read permissions change together.
+
 ## Codex 0.179.0 and Antigravity 1.6.0 reverification
 
 Checked 2026-12-18. Reverified Codex **0.179.0**, Claude Code **2.1.332** (unchanged) and Antigravity CLI **1.6.0** in a temporary home and disposable Git repository using staged candidate pins and real client binaries (with a temporary copy of `agy` first on `PATH`). Installer validation, preview (zero writes), install, check, uninstall and reinstall passed with zero conflicts. Codex app-server `skills/list` discovered all nine workbench skills once and enabled at user scope with zero errors alongside six bundled system skills. Antigravity's native `agy -p /skills` listed all 16 unique skills (all nine workbench skills alongside seven bundled skills) and `agy -p /permissions` displayed the global `read_file(<home>/.agents)` allow rule. Claude Code's credential-free run stopped at missing login. No inference or credential changes were requested. These probes establish installer, discovery and permission-loading compatibility, not runtime instruction obedience.
