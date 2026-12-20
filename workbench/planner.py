@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 from .storage import (Conflict, SECTION_TYPES, block, decode, digest, file_value, matches,
                       permission_data, permission_value, replace_block, section, settings_text, settings_value, snapshot, toml_origin)
 from .vinge_config import destination, desired, read_entry, validate_adapter
+from . import status_config
 
 
 def read_json(path, default=None):
@@ -103,6 +104,12 @@ def validate(source):
         paths += [adapter[k] for k in ['project_bridge', 'alternate_skill_directory'] if adapter[k]]
         paths += adapter.get('additional_skill_directories', [])
         validate_adapter(adapter)
+        if 'status_line' in adapter:
+            status = adapter['status_line']
+            status_config.validate_adapter(status)
+            paths.append(status['settings_file'])
+            if 'script' in status:
+                paths.append(status['script'])
         read_permissions = adapter.get('read_permissions')
         if read_permissions is not None:
             if (not isinstance(read_permissions, dict)
@@ -144,8 +151,9 @@ def runtime_files(source, manifest):
         adapter = read_json(source / 'adapters' / f'{name}.json')
         if (adapter.get('vinge_mcp') or {}).get('transport') == 'stdio':
             scripts.append('runtime/vinge-mcp.py')
-            break
-    return scripts
+        if script := adapter.get('status_line', {}).get('script'):
+            scripts.append(script)
+    return list(dict.fromkeys(scripts))
 
 
 def pack(source, manifest):
@@ -225,6 +233,20 @@ def scoped_state(state):
     return state
 
 
+def scoped_read_grants(op):
+    """Describe a permission edit when another owned key shares its transaction."""
+    change = {'format': 'read-grants', 'before': op['before_rules'], 'after': op['after_rules'],
+              'mode': op['before'].get('mode', op['after'].get('mode', 0o600))}
+    for side in ('before', 'after'):
+        value = op[side]
+        data = permission_data(value)
+        change[side + '_absent'] = value['kind'] == 'absent'
+        change[side + '_empty'] = value['kind'] == 'file' and not value['data']
+        change[side + '_permissions'] = 'permissions' in data
+        change[side + '_allow'] = 'allow' in data.get('permissions', {})
+    return change
+
+
 class Plan:
     def __init__(self, state):
         self.previous = state
@@ -244,6 +266,9 @@ class Plan:
         prior = next((x for x in self.operations if x['path'] == op['path']), None)
         if prior:
             if 'settings_changes' in op or 'settings_changes' in prior:
+                for change in (prior, op):
+                    if change['type'] == 'json-permissions':
+                        change['settings_changes'] = [scoped_read_grants(change)]
                 if not ('settings_changes' in op and 'settings_changes' in prior):
                     raise Conflict(f'{op["path"]}: overlapping client settings and whole-file operations')
                 op['settings_changes'] = prior['settings_changes'] + op['settings_changes']
@@ -253,6 +278,68 @@ class Plan:
             op['type'] = 'tree'
         self.operations.append(op)
         self.overlay[op['path']] = op['after']
+
+    def configure_status_line(self, name, adapter, root, release, mode):
+        previous = self.next.get('status_lines', {}).get(name)
+        if mode == 'disable':
+            if previous:
+                self.remove_status_line(name, previous)
+            return
+        if not mode and not previous:
+            return
+        if not (spec := adapter.get('status_line')):
+            raise Conflict(f'{name}: adapter does not support status-line configuration')
+        path = root / spec['settings_file']
+        if previous and previous['path'] != str(path):
+            self.remove_status_line(name, previous)
+            previous = None
+        fmt = spec['format']
+        current = self.current(path)
+        text = settings_text(current)
+        wanted = status_config.desired(spec, release)
+        if fmt == 'status-json' and spec['key'] == 'usageIndicators':
+            custom = status_config.settings_data(fmt, text).get('statusLine')
+            if isinstance(custom, dict) and custom.get('command') and custom.get('enabled', True) and not custom.get('stack_with_default'):
+                raise Conflict(f'{path}: custom status line hides native quota indicators; keep the built-in row or disable the custom command')
+        if previous and (fmt != previous['format'] or set(wanted) != set(previous['keys'])):
+            raise Conflict(f'{path}: status-line adapter settings changed; disable before switching formats or keys')
+        found = status_config.read_values(fmt, text, wanted)
+        if previous and found != previous['entry']:
+            raise Conflict(f'{path}: locally modified managed status line')
+        if not previous and any(value != wanted[key] for key, value in found.items()):
+            if mode != 'replace' or fmt != 'status-json':
+                hint = 'preview --replace-status-line to replace it' if fmt == 'status-json' else 'remove the conflicting keys before opting in'
+                raise Conflict(f'{path}: existing status-line preferences differ; {hint}')
+        record = previous or {
+            'path': str(path), 'format': fmt, 'keys': list(wanted),
+            'original': found, 'created': current['kind'] == 'absent',
+            'empty_file': current['kind'] == 'file' and not text,
+        }
+        if found != wanted:
+            self.set_status_line(path, record, found, wanted)
+        self.next.setdefault('status_lines', {})[name] = {**record, 'entry': wanted}
+        self.messages.append(f'{"OK" if found == wanted else "CONFIGURE"} {path}: status line')
+
+    def set_status_line(self, path, record, before, after, *, restore=False):
+        fmt = record['format']
+        change = {'format': fmt, 'before': before, 'after': after,
+                  'after_absent': restore and record['created'],
+                  'after_empty': restore and record['empty_file']}
+        if fmt == 'status-json':
+            change['key'] = record['keys'][0]
+        self.setting(path, change)
+
+    def remove_status_line(self, name, record):
+        path = Path(record['path'])
+        found = status_config.read_values(record['format'], settings_text(self.current(path)), record['keys'])
+        if found != record['entry']:
+            raise Conflict(f'{path}: locally modified managed status line')
+        if found != record['original']:
+            self.set_status_line(path, record, found, record['original'], restore=True)
+        del self.next['status_lines'][name]
+        if not self.next['status_lines']:
+            del self.next['status_lines']
+        self.messages.append(f'RESTORE status line in {path}')
 
     def add(self, path, value, kind='file', managed=None, migration=None):
         path = Path(path)
@@ -432,6 +519,12 @@ def installation(source, home, state_dir, state, config, harnesses, repos, homes
             if read_entry(record['format'], settings_text(snapshot(Path(record['path'])))) != record['entry']:
                 raise Conflict(f'{record["path"]}: locally modified Vinge entry')
         plan.attempt(verify_vinge)
+    for record in state.get('status_lines', {}).values():
+        def verify_status_line(record=record):
+            path = Path(record['path'])
+            if status_config.read_values(record['format'], settings_text(snapshot(path)), record['keys']) != record['entry']:
+                raise Conflict(f'{path}: locally modified managed status line')
+        plan.attempt(verify_status_line)
     selected = select_harnesses(source, manifest, harnesses, config, state)
     if not (harnesses or config.get('harnesses') or state['harnesses']):
         plan.messages.append('DETECTED installed clients: ' + ', '.join(selected))
@@ -512,6 +605,7 @@ def installation(source, home, state_dir, state, config, harnesses, repos, homes
             grants = [f'read_file({home / directory})' for directory in permissions['user_directories']]
             plan.attempt(lambda permissions=permissions, grants=grants, harness_home=harness_home:
                          plan.add_permissions(harness_home / permissions['settings_file'], grants))
+        plan.attempt(lambda: plan.configure_status_line(name, a, harness_home, release, config.get('status_line')))
     for key in migrations:
         if key not in allowed_migrations:
             plan.conflicts.append(f'{key}: migration is outside the selected harness skill locations')
@@ -563,6 +657,8 @@ def removal(state):
     plan = Plan(state)
     for name, record in state.get('vinge', {}).items():
         plan.attempt(lambda: plan.remove_vinge(name, record))
+    for name, record in state.get('status_lines', {}).items():
+        plan.attempt(lambda: plan.remove_status_line(name, record))
     for key, entry in reversed(list(state['entries'].items())):
         def remove(key=key, entry=entry):
             p = Path(key)
@@ -571,7 +667,7 @@ def removal(state):
             if entry['type'] == 'toml-section':
                 plan.set_block(p, entry, None, entry['origin'])
                 return
-            current = snapshot(p, tree=True)
+            current = plan.current(p) if entry['type'] == 'json-permissions' else snapshot(p, tree=True)
             op = {'path': key, 'type': entry['type'], 'before': entry['original'], 'after': entry['expected']}
             if entry['type'] == 'json-permissions':
                 baseline = permission_data(entry['original'])
@@ -586,7 +682,8 @@ def removal(state):
                 baseline = '' if entry['type'] == 'reset-section' else original_text
                 op['after'] = file_value(replace_block(baseline, block(baseline, entry['type']), entry['block']),
                                          entry['original'].get('mode', 0o644))
-            after = inverse(op)
+            from .storage import restore_permissions
+            after = restore_permissions(op, current) if entry['type'] == 'json-permissions' else inverse(op)
             if after != current:
                 change = {'path': key, 'type': entry['type'], 'before': current, 'after': after}
                 if current['kind'] == 'tree' or after['kind'] == 'tree':
@@ -595,7 +692,7 @@ def removal(state):
                     change.update(before_block=entry['block'], after_block=block(decode(after), entry['type']) if after['kind'] == 'file' else None)
                 if entry['type'] == 'json-permissions':
                     change.update(before_rules=entry['rules'], after_rules=[])
-                plan.operations.append(change)
+                plan.operation(change)
                 plan.messages.append(f'RESTORE / REMOVE {p}')
         plan.attempt(remove)
     plan.next = empty_state()

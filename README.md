@@ -18,6 +18,8 @@ These workflows are [skills](skills/): instructions your coding assistant can fo
 
 The workbench adds to each assistant's defaults. Bundled skills and commands stay available, including Codex's system skills and Claude's account-synced skills.
 
+You can also [opt in to a similar status line across the three clients](docs/installer.md#enable-the-status-line).
+
 ## Get started
 
 You'll need Linux or macOS, Python 3.11+, Git and at least one supported coding assistant installed separately. See [macOS setup](docs/installer.md#macos-setup) if needed. Clone this repo or your fork, then run these commands from its directory:

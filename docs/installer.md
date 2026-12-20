@@ -58,6 +58,28 @@ The installer does not manage shell command allowlists or weaken terminal sandbo
 
 Updates keep the recorded assistants and projects. Add new targets explicitly. Removing a target from configuration does not uninstall it; removal currently applies to the full installation.
 
+## Enable the status line
+
+Preview the status-line preset for your installed clients, then apply the reviewed changes:
+
+```sh
+python3 awb.py update --status-line --diff
+python3 awb.py update --status-line --apply
+python3 awb.py check
+```
+
+Use `install` instead of `update` on a fresh setup. Repeat `--harness NAME` to choose specific clients. Restart those clients to see the preset.
+
+| Client | What it displays |
+| --- | --- |
+| Codex | Model and reasoning effort, directory, permissions and approval mode, context remaining, any available five-hour and weekly limits, and Git branch, using native settings. |
+| Claude Code | Model and effort, directory, context remaining, any reported usage limits, and Git branch, through Claude's status-line command and a bundled Python script. Claude's permission badges stay in its own footer. |
+| Antigravity CLI | The built-in context, model quota and quota reset indicators. The quota period depends on the model and account. |
+
+Matching preferences are left in place. When existing Claude or Antigravity preferences differ, preview `--replace-status-line --diff` for the affected client and apply with the same selection if you want to replace those preferences. For a different Codex preset, remove its `tui.status_line` and `tui.status_line_use_colors` keys before opting in. If Antigravity uses a custom status line, it must retain the built-in row for quota and reset to appear. The installer leaves the custom command alone.
+
+The installer remembers the opt-in for each client. Preview `update --no-status-line` and apply it to restore the selected clients' previous status-line preferences. Uninstall also restores them. If a client or user changes a managed value, resolve that difference before updating or removing it.
+
 ## Connect selected assistants to Vinge
 
 Use the full private HTTPS endpoint, including `/mcp`. For an existing installation, run the following commands with your endpoint. For a fresh installation, use `install` in place of `update`. Add a repeated `--harness NAME` option to limit the change to particular assistants.
@@ -163,7 +185,7 @@ Project facts are generated JSON, kept separate from shared behavior. A conflict
 
 Reset instruction files use managed sections with an initial retired preimage. Updates preserve outside edits; removal restores the old prose alongside those edits. If the old instruction was a symlink, later outside edits block restoration rather than being discarded. Plugin visibility uses comment-delimited managed TOML; checks and rollback preserve unrelated setting text. Reset diffs expose only the owned configuration section.
 
-Before applying, all conflicts and prerequisites must be resolved. Every destination is checked against the preview preimage again. Mutations acquire an exclusive nonblocking local lock. Before the first destination change, a journal records the information needed to reverse each operation. For Vinge entries and managed Codex skill controls it records the owned changes. Other operations retain the prior and planned content. Journals/state use mode 0600, with a newly created state root mode 0700. Instruction permissions are preserved.
+Before applying, all conflicts and prerequisites must be resolved. Every destination is checked against the preview preimage again. Mutations acquire an exclusive nonblocking local lock. Before the first destination change, a journal records the information needed to reverse each operation. For Vinge entries, managed Codex skill controls and status-line settings it records the owned changes. Other operations retain the prior and planned content. Journals/state use mode 0600, with a newly created state root mode 0700. Instruction permissions are preserved.
 
 Each file or link replacement uses a temporary sibling and atomic rename; regular writes and containing directories are synced. Rollback, recovery and uninstall use their local journal/state and do not require a healthy canonical content pack or an installed agent. A transaction can still fail between destinations. Its journal stays pending and blocks new installs, updates and uninstall. `recover` previews the inverse and `recover --apply` reverses it, restoring the prior state.
 

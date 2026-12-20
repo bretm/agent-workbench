@@ -4,6 +4,12 @@
   "verified_version": "2.1.332",
   "home_directory": ".claude",
   "home_environment": "CLAUDE_CONFIG_DIR",
+  "status_line": {
+    "settings_file": "settings.json",
+    "format": "status-json",
+    "key": "statusLine",
+    "script": "runtime/claude-status-line.py"
+  },
   "vinge_mcp": {
     "format": "json",
     "settings_file": ".claude.json",

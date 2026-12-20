@@ -53,6 +53,10 @@ def parser():
             vinge = sub.add_mutually_exclusive_group()
             vinge.add_argument('--vinge-url', default=argparse.SUPPRESS, help='Enable Vinge MCP at the private HTTPS /mcp endpoint for selected clients')
             vinge.add_argument('--no-vinge', dest='vinge_url', action='store_const', const=None, default=argparse.SUPPRESS, help='Remove the selected clients’ managed Vinge entries')
+            status = sub.add_mutually_exclusive_group()
+            status.add_argument('--status-line', dest='status_line', action='store_const', const='enable', help='Enable the workbench status line for selected clients')
+            status.add_argument('--replace-status-line', dest='status_line', action='store_const', const='replace', help='Enable and replace a pre-existing Claude or Antigravity status-line preference')
+            status.add_argument('--no-status-line', dest='status_line', action='store_const', const='disable', help='Restore the selected clients’ prior status-line preferences')
         if name == 'reset-workflow':
             sub.add_argument('--inventory', action='store_true', help='Print local review JSON (read-only); redirect stdout to a local file')
     return p
@@ -94,6 +98,8 @@ def local_config(args):
         seen.add(m['path'])
     if hasattr(args, 'vinge_url'):
         config['vinge_url'] = args.vinge_url
+    if getattr(args, 'status_line', None):
+        config['status_line'] = args.status_line
     return config
 
 
@@ -241,9 +247,17 @@ def run(args):
         for op in plan.operations:
             if 'settings_changes' in op:
                 for change in op['settings_changes']:
+                    if change['format'] == 'read-grants':
+                        label = 'read grants'
+                    elif change['format'] == 'status-json':
+                        label = change['key']
+                    elif change['format'] == 'status-toml':
+                        label = 'tui status line'
+                    else:
+                        label = 'owned'
                     diff = difflib.unified_diff(
                         owned_setting_lines(change['before']), owned_setting_lines(change['after']),
-                        fromfile=op['path'] + ' (owned before)', tofile=op['path'] + ' (owned planned)')
+                        fromfile=f'{op["path"]} ({label} before)', tofile=f'{op["path"]} ({label} planned)')
                     print(''.join(diff), end='')
                 continue
             if op['after']['kind'] != 'file':
