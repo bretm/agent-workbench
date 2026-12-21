@@ -4,6 +4,11 @@
   "verified_version": "2.1.332",
   "home_directory": ".claude",
   "home_environment": "CLAUDE_CONFIG_DIR",
+  "quiet_prompts": {
+    "settings_file": "settings.json",
+    "format": "json",
+    "values": {"spinnerTipsEnabled": false, "env.CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY": "1"}
+  },
   "status_line": {
     "settings_file": "settings.json",
     "format": "status-json",

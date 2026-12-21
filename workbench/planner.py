@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 from .storage import (Conflict, SECTION_TYPES, block, decode, digest, file_value, matches,
                       permission_data, permission_value, replace_block, section, settings_text, settings_value, snapshot, toml_origin)
 from .vinge_config import destination, desired, read_entry, validate_adapter
-from . import status_config
+from . import prompt_config, status_config
 
 
 def read_json(path, default=None):
@@ -110,6 +110,10 @@ def validate(source):
             paths.append(status['settings_file'])
             if 'script' in status:
                 paths.append(status['script'])
+        if 'quiet_prompts' in adapter:
+            prompts = adapter['quiet_prompts']
+            prompt_config.validate_adapter(prompts)
+            paths.append(prompts['settings_file'])
         read_permissions = adapter.get('read_permissions')
         if read_permissions is not None:
             if (not isinstance(read_permissions, dict)
@@ -261,6 +265,19 @@ class Plan:
         key = str(path)
         return self.overlay[key] if key in self.overlay else snapshot(Path(path))
 
+    def settings_origin(self, path, current):
+        # A later feature can be the last one removed from the shared file.
+        for group in ('vinge', 'status_lines', 'quiet_prompts'):
+            for record in self.next.get(group, {}).values():
+                if record['path'] == str(path):
+                    return {'created': record['created'], 'empty_file': record.get('empty_file', False)}
+        entry = self.next['entries'].get(str(path), {})
+        if entry.get('type') == 'toml-section' and entry['origin']['absent']:
+            return {'created': True, 'empty_file': False}
+        original = entry.get('original', current) if entry.get('type') == 'json-permissions' else current
+        return {'created': original['kind'] == 'absent',
+                'empty_file': original['kind'] == 'file' and not original['data']}
+
     def operation(self, op):
         """Coalesce reset and installation of one path into one reversible operation."""
         prior = next((x for x in self.operations if x['path'] == op['path']), None)
@@ -312,8 +329,7 @@ class Plan:
                 raise Conflict(f'{path}: existing status-line preferences differ; {hint}')
         record = previous or {
             'path': str(path), 'format': fmt, 'keys': list(wanted),
-            'original': found, 'created': current['kind'] == 'absent',
-            'empty_file': current['kind'] == 'file' and not text,
+            'original': found, **self.settings_origin(path, current),
         }
         if found != wanted:
             self.set_status_line(path, record, found, wanted)
@@ -340,6 +356,42 @@ class Plan:
         if not self.next['status_lines']:
             del self.next['status_lines']
         self.messages.append(f'RESTORE status line in {path}')
+
+    def configure_quiet_prompts(self, name, adapter, root, enabled):
+        previous = self.next.get('quiet_prompts', {}).get(name)
+        if enabled is False:
+            if previous:
+                self.remove_quiet_prompts(name, previous)
+            return
+        if not enabled and not previous:
+            return
+        if not (spec := adapter.get('quiet_prompts')):
+            raise Conflict(f'{name}: adapter does not support quiet prompts')
+        path = root / spec['settings_file']
+        if previous:
+            if previous['path'] == str(path):
+                return
+            self.remove_quiet_prompts(name, previous)
+        current = self.current(path)
+        changes = list(prompt_config.changes(spec, settings_text(current)))
+        for change in changes:
+            self.setting(path, {**change, 'after_absent': False})
+        self.next.setdefault('quiet_prompts', {})[name] = {
+            'path': str(path), 'changes': changes,
+            **self.settings_origin(path, current),
+        }
+        self.messages.append(f'{"CONFIGURE" if changes else "OK"} {path}: quiet prompts')
+
+    def remove_quiet_prompts(self, name, record):
+        path = Path(record['path'])
+        verify_quiet_prompts(record, self.current(path))
+        for change in reversed(record['changes']):
+            self.setting(path, {**change, 'before': change['after'], 'after': change['before'],
+                                'after_absent': record['created'], 'after_empty': record['empty_file']})
+        del self.next['quiet_prompts'][name]
+        if not self.next['quiet_prompts']:
+            del self.next['quiet_prompts']
+        self.messages.append(f'RESTORE prompt preferences in {path}')
 
     def add(self, path, value, kind='file', managed=None, migration=None):
         path = Path(path)
@@ -440,8 +492,7 @@ class Plan:
                             'after_absent': False, 'keep_empty': keep_empty})
         self.next.setdefault('vinge', {})[name] = {
             'path': str(path), 'format': fmt, 'url': url, 'entry': new,
-            'created': previous['created'] if previous else current['kind'] == 'absent',
-            'empty_file': previous.get('empty_file', False) if previous else current['kind'] == 'file' and not text,
+            **self.settings_origin(path, current),
             'keep_empty': keep_empty}
         self.messages.append(f'{"OK" if old == new else "CONFIGURE"} {path}: Vinge MCP {url}')
 
@@ -500,6 +551,14 @@ class Plan:
             self.conflicts.append(str(exc))
 
 
+def verify_quiet_prompts(record, current):
+    for change in record['changes']:
+        expected = change['after']
+        found = prompt_config.read(settings_text(current), change, expected)
+        if not prompt_config.same_values(found, expected):
+            raise Conflict(f'{record["path"]}: locally modified managed quiet-prompts setting')
+
+
 def installation(source, home, state_dir, state, config, harnesses, repos, homes, plan=None):
     manifest = validate(source)
     files = pack(source, manifest)
@@ -525,6 +584,8 @@ def installation(source, home, state_dir, state, config, harnesses, repos, homes
             if status_config.read_values(record['format'], settings_text(snapshot(path)), record['keys']) != record['entry']:
                 raise Conflict(f'{path}: locally modified managed status line')
         plan.attempt(verify_status_line)
+    for record in state.get('quiet_prompts', {}).values():
+        plan.attempt(lambda record=record: verify_quiet_prompts(record, snapshot(Path(record['path']))))
     selected = select_harnesses(source, manifest, harnesses, config, state)
     if not (harnesses or config.get('harnesses') or state['harnesses']):
         plan.messages.append('DETECTED installed clients: ' + ', '.join(selected))
@@ -606,6 +667,7 @@ def installation(source, home, state_dir, state, config, harnesses, repos, homes
             plan.attempt(lambda permissions=permissions, grants=grants, harness_home=harness_home:
                          plan.add_permissions(harness_home / permissions['settings_file'], grants))
         plan.attempt(lambda: plan.configure_status_line(name, a, harness_home, release, config.get('status_line')))
+        plan.attempt(lambda: plan.configure_quiet_prompts(name, a, harness_home, config.get('quiet_prompts')))
     for key in migrations:
         if key not in allowed_migrations:
             plan.conflicts.append(f'{key}: migration is outside the selected harness skill locations')
@@ -655,6 +717,8 @@ def installation(source, home, state_dir, state, config, harnesses, repos, homes
 def removal(state):
     from .storage import inverse
     plan = Plan(state)
+    for name, record in state.get('quiet_prompts', {}).items():
+        plan.attempt(lambda: plan.remove_quiet_prompts(name, record))
     for name, record in state.get('vinge', {}).items():
         plan.attempt(lambda: plan.remove_vinge(name, record))
     for name, record in state.get('status_lines', {}).items():
