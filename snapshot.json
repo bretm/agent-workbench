@@ -1,6 +1,6 @@
 {
   "complete": true,
-  "fetched_at": "2026-12-19T12:25:47.364735+00:00",
+  "fetched_at": "2026-12-21T15:40:30.767769+00:00",
   "models": [
     {
       "active_parameters_billion": null,
@@ -5249,7 +5249,7 @@
     {
       "active_parameters_billion": 7,
       "context_tokens": 1000000,
-      "cost_per_task": 0.5622542238039617,
+      "cost_per_task": 0.57690051821272,
       "creator": "Mistral",
       "deprecated": false,
       "estimated_score": false,
