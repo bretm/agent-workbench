@@ -57,6 +57,8 @@ def parser():
             status.add_argument('--status-line', dest='status_line', action='store_const', const='enable', help='Enable the workbench status line for selected clients')
             status.add_argument('--replace-status-line', dest='status_line', action='store_const', const='replace', help='Enable and replace a pre-existing Claude or Antigravity status-line preference')
             status.add_argument('--no-status-line', dest='status_line', action='store_const', const='disable', help='Restore the selected clients’ prior status-line preferences')
+            sub.add_argument('--quiet-prompts', action=argparse.BooleanOptionalAction,
+                             help='Suppress supported surveys, tips and recap prompts, or restore previous preferences')
         if name == 'reset-workflow':
             sub.add_argument('--inventory', action='store_true', help='Print local review JSON (read-only); redirect stdout to a local file')
     return p
@@ -100,6 +102,8 @@ def local_config(args):
         config['vinge_url'] = args.vinge_url
     if getattr(args, 'status_line', None):
         config['status_line'] = args.status_line
+    if getattr(args, 'quiet_prompts', None) is not None:
+        config['quiet_prompts'] = args.quiet_prompts
     return config
 
 
@@ -253,6 +257,8 @@ def run(args):
                         label = change['key']
                     elif change['format'] == 'status-toml':
                         label = 'tui status line'
+                    elif change['format'] in {'prompt-json', 'prompt-toml'}:
+                        label = change.get('key', 'tui prompt preferences')
                     else:
                         label = 'owned'
                     diff = difflib.unified_diff(

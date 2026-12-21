@@ -4,6 +4,11 @@
   "verified_version": "1.6.1",
   "home_directory": ".gemini",
   "home_environment": null,
+  "quiet_prompts": {
+    "settings_file": "antigravity-cli/settings.json",
+    "format": "json",
+    "values": {"showTips": false, "showFeedbackSurvey": false}
+  },
   "status_line": {
     "settings_file": "antigravity-cli/settings.json",
     "format": "status-json",

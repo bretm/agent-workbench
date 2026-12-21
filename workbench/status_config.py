@@ -84,10 +84,11 @@ def replace_json_member(text, key, values):
 
 _TUI_HEADER = re.compile(r"""^[ \t]*\[[ \t]*(?:tui|'tui'|"tui")[ \t]*\][ \t]*(?:#.*)?$""")
 _CREATED_HEADER = '[tui] # agent-workbench status line'
+_MANAGED_TUI_HEADER = '[tui] # agent-workbench TUI settings'
 
 
 def replace_toml(text, before, after):
-    """Insert absent keys or remove our generated lines from the TUI table."""
+    """Edit managed keys in the TUI table, checking that other TOML values survive."""
     data = settings_data('status-toml', text)
     lines = text.splitlines(keepends=True)
     headers = [index for index, line in enumerate(lines) if _TUI_HEADER.fullmatch(line.rstrip('\r\n'))]
@@ -101,11 +102,21 @@ def replace_toml(text, before, after):
         if text and not text.endswith('\n'):
             lines[-1] += '\n'
         header = len(lines)
-        lines.append(_CREATED_HEADER + '\n')
+        lines.append(_MANAGED_TUI_HEADER + '\n')
     end = next((index for index in range(header + 1, len(lines))
                 if lines[index].lstrip().startswith('[')), len(lines))
     for key in before:
         if key in after and before[key] == after[key]:
+            continue
+        if type(before[key]) is bool and type(after.get(key)) is bool:
+            pattern = re.compile(rf'''^[ \t]*(?:{key}|'{key}'|"{key}")[ \t]*=[ \t]*'''
+                                 rf'''({json.dumps(before[key])})(?=[ \t]*(?:#|\r?$))''')
+            matches = [(i, match) for i in range(header + 1, end) if (match := pattern.match(lines[i]))]
+            if len(matches) != 1:
+                raise Conflict(f'cannot safely locate tui.{key} in the TOML table')
+            index, match = matches[0]
+            line = lines[index]
+            lines[index] = line[:match.start(1)] + json.dumps(after[key]) + line[match.end(1):]
             continue
         generated = f'{key} = {json.dumps(before[key])}\n'
         try:
@@ -115,16 +126,16 @@ def replace_toml(text, before, after):
         del lines[index]
         end -= 1
     for key, value in reversed(list(after.items())):
-        if key not in before or before[key] != value:
+        if key not in before or (before[key] != value and not (type(before[key]) is type(value) is bool)):
             lines.insert(header + 1, f'{key} = {json.dumps(value)}\n')
     tui = data.setdefault('tui', {})
     for key in before.keys() - after.keys():
         del tui[key]
     tui.update(after)
-    if not tui and lines[header].rstrip('\r\n') == _CREATED_HEADER:
+    if not tui and lines[header].rstrip('\r\n') in {_CREATED_HEADER, _MANAGED_TUI_HEADER}:
         del lines[header]
         del data['tui']
     result = ''.join(lines)
     if settings_data('status-toml', result) != data:
-        raise Conflict('editing status line would change unrelated TOML settings')
+        raise Conflict('editing the TUI table would change unrelated TOML settings')
     return result

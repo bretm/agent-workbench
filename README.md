@@ -19,6 +19,7 @@ These workflows are [skills](skills/): instructions your coding assistant can fo
 The workbench adds to each assistant's defaults. Bundled skills and commands stay available, including Codex's system skills and Claude's account-synced skills.
 
 You can also [opt in to a similar status line across the three clients](docs/installer.md#enable-the-status-line).
+Use the [quiet-prompts preset](docs/installer.md#silence-client-surveys-and-tips) to suppress supported surveys, tips and recap prompts.
 
 ## Get started
 

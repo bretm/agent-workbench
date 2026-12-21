@@ -17,6 +17,7 @@ An adapter is a JSON file in `adapters/`, selected by `workbench.json`:
 | `project_skill_directories` | Native paths checked for duplicate personal skill names in a selected project root |
 | `project_bridge` | Optional project compatibility file containing `@AGENTS.md`; null when native AGENTS loading suffices |
 | `read_permissions` | Optional `settings_file` relative to harness home and `user_directories` relative to user home; grants recursive read access through JSON `permissions.allow` |
+| `quiet_prompts` | Optional `settings_file` relative to harness home, `format`, and native preference `values`. TOML keys live under `[tui]`. JSON keys can address a root member or an immediate member of a named object. |
 | `vinge_mcp` | Optional workstation MCP configuration file, location, format and transport used when the operator selects Vinge |
 | `setup_url` | Official setup instructions for missing executable |
 

@@ -80,6 +80,25 @@ Matching preferences are left in place. When existing Claude or Antigravity pref
 
 The installer remembers the opt-in for each client. Preview `update --no-status-line` and apply it to restore the selected clients' previous status-line preferences. Uninstall also restores them. If a client or user changes a managed value, resolve that difference before updating or removing it.
 
+## Silence client surveys and tips
+
+Run the preview first, then apply the quiet-prompts preset to your installed clients.
+
+```sh
+python3 awb.py update --quiet-prompts --diff
+python3 awb.py update --quiet-prompts --apply
+```
+
+Use `install` for a fresh setup. Repeat `--harness NAME` to select specific clients. Restart those clients after applying the preset.
+
+| Client | Prompts suppressed |
+| --- | --- |
+| Codex | Welcome-screen tips and the 2026 recap invitation. |
+| Claude Code | Session quality surveys and tips displayed while Claude works. |
+| Antigravity CLI | Post-task feedback surveys and tips displayed while the agent works. |
+
+The installer remembers the preset per client and owns only the preferences it changes. Preview `update --no-quiet-prompts --diff` and apply it with the same client selection to restore the previous values. Uninstall also restores them. If your Codex config defines TUI settings with inline or dotted TOML, use a `[tui]` table for installer-managed changes. Future promotional notices may need to be dismissed in the client.
+
 ## Connect selected assistants to Vinge
 
 Use the full private HTTPS endpoint, including `/mcp`. For an existing installation, run the following commands with your endpoint. For a fresh installation, use `install` in place of `update`. Add a repeated `--harness NAME` option to limit the change to particular assistants.
@@ -185,7 +204,7 @@ Project facts are generated JSON, kept separate from shared behavior. A conflict
 
 Reset instruction files use managed sections with an initial retired preimage. Updates preserve outside edits; removal restores the old prose alongside those edits. If the old instruction was a symlink, later outside edits block restoration rather than being discarded. Plugin visibility uses comment-delimited managed TOML; checks and rollback preserve unrelated setting text. Reset diffs expose only the owned configuration section.
 
-Before applying, all conflicts and prerequisites must be resolved. Every destination is checked against the preview preimage again. Mutations acquire an exclusive nonblocking local lock. Before the first destination change, a journal records the information needed to reverse each operation. For Vinge entries, managed Codex skill controls and status-line settings it records the owned changes. Other operations retain the prior and planned content. Journals/state use mode 0600, with a newly created state root mode 0700. Instruction permissions are preserved.
+Before applying, all conflicts and prerequisites must be resolved. Every destination is checked against the preview preimage again. Mutations acquire an exclusive nonblocking local lock. Before the first destination change, a journal records the information needed to reverse each operation. For Vinge entries, managed Codex skill controls, status-line settings and quiet-prompts preferences it records the owned changes. Other operations retain the prior and planned content. Journals/state use mode 0600, with a newly created state root mode 0700. Instruction permissions are preserved.
 
 Each file or link replacement uses a temporary sibling and atomic rename; regular writes and containing directories are synced. Rollback, recovery and uninstall use their local journal/state and do not require a healthy canonical content pack or an installed agent. A transaction can still fail between destinations. Its journal stays pending and blocks new installs, updates and uninstall. `recover` previews the inverse and `recover --apply` reverses it, restoring the prior state.
 

@@ -235,17 +235,27 @@ def settings_value(current, change, *, reverse=False):
             raise Conflict('managed status-line setting changed since transaction')
         text = (replace_json_member(text, change['key'], after) if fmt == 'status-json' else
                 replace_toml(text, before, after))
+    elif fmt in {'prompt-json', 'prompt-toml'}:
+        from . import prompt_config
+        found = prompt_config.read(text, change, before.keys() | after.keys())
+        if prompt_config.same_values(found, after):
+            return current
+        if not prompt_config.same_values(found, before):
+            raise Conflict('managed quiet-prompts setting changed since transaction')
+        text = prompt_config.replace(text, change, before, after)
     else:
         text = _scoped_setting_text(text, change, before, after)
         if text is None:
             return current
     if change[new + '_absent'] and not text.strip():
         return {'kind': 'absent'}
-    if fmt in {'json', 'status-json', 'read-grants'} and json.loads(text or '{}') == {}:
+    if fmt in {'json', 'status-json', 'prompt-json', 'read-grants'} and json.loads(text or '{}') == {}:
         if change[new + '_absent']:
             return {'kind': 'absent'}
         if change.get(new + '_empty'):
             text = ''
+    if fmt in {'toml', 'status-toml', 'prompt-toml'} and change.get(new + '_empty') and not text.strip():
+        text = ''
     return file_value(text, current.get('mode', change['mode']))
 
 

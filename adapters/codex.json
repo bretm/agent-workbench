@@ -4,6 +4,11 @@
   "verified_version": "0.179.0",
   "home_directory": ".codex",
   "home_environment": "CODEX_HOME",
+  "quiet_prompts": {
+    "settings_file": "config.toml",
+    "format": "toml",
+    "values": {"show_tooltips": false, "recap_2026_seen": true}
+  },
   "status_line": {
     "settings_file": "config.toml",
     "format": "status-toml",
