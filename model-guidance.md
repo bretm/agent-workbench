@@ -3,7 +3,7 @@
 <!-- artificial-analysis:begin -->
 ## Public model evidence
 
-Catalog checked 2026-12-21. Source: [Artificial Analysis](https://artificialanalysis.ai/models) and its [public leaderboard](https://artificialanalysis.ai/leaderboards/models). This sanitized public snapshot covers 310 public leaderboard records, including 254 current records from OpenAI, Anthropic, Google or open-weight creators. Models absent from that catalog are outside this snapshot.
+Catalog checked 2026-12-22. Source: [Artificial Analysis](https://artificialanalysis.ai/models) and its [public leaderboard](https://artificialanalysis.ai/leaderboards/models). This sanitized public snapshot covers 314 public leaderboard records, including 255 current records from OpenAI, Anthropic, Google or open-weight creators. Models absent from that catalog are outside this snapshot.
 
 Only public benchmark evidence is included here. Personal hardware profiles, provider accounts, subscriptions, and quota preferences remain private and outside Git. The Intelligence Index measures broad benchmark performance; it does not establish coding-agent reliability, client support or account access. AA-Omniscience (-100 to 100, higher is better) and Hallucination rate (lower is better; wrong guesses on knowledge gaps instead of abstaining) measure factual reliability—weigh them alongside Intelligence Index when a task relies on recall, research, spec verification, or prose accuracy rather than compiler or test checks. Evaluated settings in model names are benchmark variants, not verified launch identifiers or supported effort settings.
 
@@ -13,13 +13,13 @@ Each provider lists its five most recent dated releases, plus its strongest eval
 
 | Provider | Evaluated model | Released | Intelligence Index | AA-Omniscience | Hallucination rate | Benchmark USD/task | Input / output USD per M tokens |
 |---|---|---|---:|---:|---:|---:|---:|
+| OpenAI | [GPT-6.3 Astra (Max, Default System Prompt)](https://artificialanalysis.ai/models/gpt-6-3-astra-default-system-prompt) | 2026-12-11 | — | — | — | — | — / — |
 | OpenAI | [GPT-6.3 Astra (Max)](https://artificialanalysis.ai/models/gpt-6-3-astra) | 2026-12-11 | 61.5 | 43.2 | 64.0% | 8.065 | 8.00 / 40.00 |
 | OpenAI | [GPT-6.2 Sol (Max)](https://artificialanalysis.ai/models/gpt-6-2-sol) | 2026-11-17 | 53.8 | 40.4 | 55.4% | 1.142 | 2.00 / 10.00 |
 | OpenAI | [Astra for Law 6.2 (Max)](https://artificialanalysis.ai/models/astra-for-law-6-2) | 2026-11-17 | — | — | — | — | 8.00 / 40.00 |
 | OpenAI | [GPT-6.1 Terra (Max)](https://artificialanalysis.ai/models/gpt-6-1-terra) | 2026-10-26 | 47.0 | 29.6 | 34.5% | 1.082 | 1.00 / 5.00 |
-| OpenAI | [GPT-6 Sol (Daybreak Blue, max)](https://artificialanalysis.ai/models/gpt-6-sol-daybreak-blue) | 2026-09-22 | — | — | — | — | 2.00 / 10.00 |
-| Anthropic | [Claude Sonnet 5.6 (Max, Default Fallback)](https://artificialanalysis.ai/models/claude-sonnet-5-6) | 2026-12-21 | 59.1 | 61.8 | 34.6% | 7.818 | 2.00 / 10.00 |
-| Anthropic | [Claude Opus 5.6 (Max, Default Fallback)](https://artificialanalysis.ai/models/claude-opus-5-6) | 2026-12-21 | 64.8 | 68.8 | 31.0% | 11.371 | 4.00 / 20.00 |
+| Anthropic | [Claude Sonnet 5.6 (Max, Default Fallback)](https://artificialanalysis.ai/models/claude-sonnet-5-6) | 2026-12-21 | 59.1 | 61.8 | 34.6% | 7.886 | 2.00 / 10.00 |
+| Anthropic | [Claude Opus 5.6 (Max, Default Fallback)](https://artificialanalysis.ai/models/claude-opus-5-6) | 2026-12-21 | 64.8 | 68.8 | 31.0% | 11.558 | 4.00 / 20.00 |
 | Anthropic | [Claude Fable 5.2 (Max, Default Fallback)](https://artificialanalysis.ai/models/claude-fable-5-2) | 2026-11-09 | 61.6 | 66.8 | 59.3% | 32.630 | 8.00 / 40.00 |
 | Anthropic | [Claude Haiku 5.5 (Max)](https://artificialanalysis.ai/models/claude-haiku-5-5) | 2026-10-07 | 34.1 | 12.3 | 34.2% | 2.281 | 0.10 / 0.50 |
 | Google | [Gemini Helium (Xhigh)](https://artificialanalysis.ai/models/gemini-helium) | 2026-12-18 | 54.8 | 48.0 | 18.1% | 3.800 | 1.50 / 7.50 |
@@ -36,7 +36,7 @@ API benchmark prices are comparison evidence. They do not estimate subscription 
 
 | Evaluated model | Creator | Total B params | Active B params | Intelligence Index | AA-Omniscience | Hallucination rate | License |
 |---|---|---:|---:|---:|---:|---:|---|
-| [Kimi K3.1 Pro](https://artificialanalysis.ai/models/kimi-k3-1-pro) | Kimi | 2,800.0 | 104.0 | 43.1 | 29.9 | 37.3% | Kimi K3.1-Pro Licence |
+| [Kimi K3.1 Pro (Max)](https://artificialanalysis.ai/models/kimi-k3-1-pro) | Kimi | 2,800.0 | 104.0 | 43.1 | 29.9 | 37.3% | Kimi K3.1-Pro Licence |
 | [DeepSeek V4.1 Flash 1214 (Max)](https://artificialanalysis.ai/models/deepseek-v4-1-flash) | DeepSeek | 552.0 | 16.0 | 37.7 | -0.5 | 64.2% | MIT |
 | [Mistral 5 Flash (Max)](https://artificialanalysis.ai/models/mistral-5-0-flash) | Mistral | 422.0 | 24.0 | 36.7 | 8.2 | 45.1% | Mistral 5 Ecosystem Open Weight License |
 | [Amazon Ergo](https://artificialanalysis.ai/models/amazon-ergo) | Amazon | 1,100.0 | 55.0 | 34.8 | 19.1 | 22.6% | Amazon Ergo Open Weight License |
