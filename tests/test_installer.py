@@ -112,7 +112,7 @@ class InstallerTests(unittest.TestCase):
         self.install()
         code, output = self.cli('install', '--harness', 'claude', '--apply')
         self.assertEqual(code, 0, output)
-        for name in ['plan-sessions', 'handoff', 'grilling', 'wait-what']:
+        for name in ['plan-sessions', 'handoff', 'grilling', 'wait-what', 'triage-issues']:
             self.assertEqual((self.home / '.agents/skills' / name).resolve(),
                              (self.home / '.claude/skills' / name).resolve())
         self.assertEqual(self.cli('check')[0], 0)

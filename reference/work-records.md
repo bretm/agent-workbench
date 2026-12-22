@@ -8,7 +8,42 @@ GitHub issues own adopted work and its current execution status. Repository docs
 
 Keep tentative exploration in conversation or an explicitly requested planning document. Move it to issues only when the user adopts the work and authorizes tracker publication; planning alone grants neither adoption nor publication authority. Do not create speculative issue trees. Name one execution-status owner. Use a parent for coordination when needed and child issues for coherent outcomes. Keep future or dormant scope deferred, with concrete activation conditions; create or activate executable work when prerequisites and acceptance are clear.
 
-Read this policy when starting existing tracked work as well as when adopting work or making a handoff. Identify the execution owner and any parent from the existing records before implementation.
+Read this policy when starting existing tracked work as well as when adopting work, triaging issues, or making a handoff. Identify the execution owner and any parent from the existing records before implementation.
+
+## Issue triage, readiness and execution labels
+
+Use two portable GitHub label groups so humans, interactive sessions and autonomous workers can filter readiness and execution fit at a glance without leaking private infrastructure or tooling names into repositories.
+
+**Readiness (`status:*`, mutually exclusive — every triaged open issue carries exactly one):**
+
+- `status:triage` — newly filed or unreviewed.
+- `status:needs-refinement` — understood, but still needs grilling, specification or planning before work starts.
+- `status:blocked` — waiting on an unmet prerequisite, dependency or external decision.
+- `status:ready` — outcome, scope boundaries, prerequisites and verification are settled; ready to start.
+- `status:in-progress` — actively claimed (human or autonomous) or awaiting PR review and merge. Remove `status:ready` while active; if work pauses unfinished, return the issue to `status:ready` or `status:blocked`.
+
+**Execution mode (`exec:*`, mutually exclusive — set once enough is known; may be omitted while unassessed in `status:triage`):**
+
+- `exec:autonomous` — bounded, unambiguous and verifiable with automated checks end-to-end, delivering a verified PR for human review and merge.
+- `exec:partial` — contains an automatable slice alongside human-led work (such as visual/UX/3D taste, exploratory decisions or live infrastructure/secrets steps). Treat `exec:partial` as a triage and planning signal, never an automatic-pickup target: split out the bounded autonomous piece into a `status:ready` + `exec:autonomous` child issue during planning, or submit only that bounded slice explicitly.
+- `exec:interactive` — human-led work (design/UX/3D taste, gameplay feel, open-ended research, architectural grilling, live ops/secrets or manual-only verification).
+
+**Autonomous pickup gate and duplicate-execution boundary:**
+
+- Only open issues carrying **both** `status:ready` and `exec:autonomous` are eligible for automatic autonomous pickup.
+- **GitHub labels are intent and visibility, not an execution lock.** GitHub cannot atomically swap a label conditionally, so an autonomous factory owns preventing duplicate runs on the same repository and issue.
+- When an interactive session claims an issue, swap `status:ready` to `status:in-progress` before starting. Before claiming an `exec:autonomous` issue interactively when factory inspection tools are available, check that no active factory run already owns it.
+- Some factory setups only accept existing issues authored by the repository's configured operator account; flag third-party or bot-authored issues during triage when that constraint applies.
+
+**Bar for `status:ready` + `exec:autonomous`:**
+
+An interactive session can pause and ask a question or perform manual checks; an autonomous run cannot. Before applying both `status:ready` and `exec:autonomous`, confirm that the issue has:
+
+- Zero open product or design forks (any `[NEEDS CLARIFICATION]` items resolved).
+- A clear outcome and explicit scope exclusions.
+- Met prerequisites, with an explicit base branch or ref when not starting from the repository's default branch.
+- Deterministic, automatable verification that can run inside the automated test environment without manual judgment or live secrets. Keep repository-wide build, hydrate and default verification commands in repository docs (`AGENTS.md`) or factory configuration rather than repeating them in every issue; list targeted checks or additions in the issue body.
+- Clean, readable Markdown using predictable fields (`Outcome`, `Scope exclusions`, `Prerequisites`, `Context`, `Automated verification` and `Human gate`) rather than brittle machine-only metadata blocks.
 
 ## Environment and repository privacy
 
@@ -20,8 +55,8 @@ Record portable verification evidence (such as automated tests, CI runs and synt
 
 An issue body is the current actionable plan. Edit or replace obsolete content when facts change; do not prepend a new “current” section above historical status, superseded prerequisites, duplicate instructions or obsolete prompts. Remove stale content wherever it appears in the body, including collapsed sections. Preserve consequential decisions and evidence through appropriate links, not competing instructions.
 
-- **Ordinary children:** state current status, intended outcome and consequential scope boundaries, remaining work, dependencies or blockers, completion criteria, and essential evidence links. Include the accepted source when needed to resume. Scale detail to the task without a rigid word limit. Summarize what validation establishes and what remains uncertain; keep detailed runtime logs out of the body.
-- **Parents:** coordinate with one table row per child, showing its link, status, and actual remaining gates or blockers. Keep overall acceptance and integration gates visible. Include one compact, fenced, copyable prompt for the next ready session, with its specific model, supported effort, client and short rationale outside the fence. Children link to that prompt instead of duplicating it. If no session is ready, say what must happen first and omit the executable prompt. Blocked and deferred work carries activation conditions, not launch prompts. Remove or replace the previous prompt as readiness changes.
+- **Ordinary children:** state current status, intended outcome and consequential scope boundaries, remaining work, dependencies or blockers, completion criteria, and essential evidence links. Include the accepted source when needed to resume. Scale detail to the task without a rigid word limit. Summarize what validation establishes and what remains uncertain; keep detailed runtime logs out of the body. For `exec:autonomous` children, state explicit scope exclusions, prerequisites/base ref, deterministic automated verification and the human gate (normally PR review and merge) in clean Markdown.
+- **Parents:** coordinate with one table row per child, showing its link, status, execution mode when relevant, and actual remaining gates or blockers. Keep overall acceptance and integration gates visible. A parent coordinating mixed autonomous and interactive children may carry `exec:partial` for visibility and is never picked up directly for autonomous execution. Include one compact, fenced, copyable prompt for the next ready interactive session, with its specific model, supported effort, client and short rationale outside the fence. Children link to that prompt instead of duplicating it. When the next ready child is `status:ready` + `exec:autonomous`, identify it as ready for autonomous dispatch instead of writing an interactive launch prompt. If no session or autonomous child is ready, say what must happen first and omit the executable prompt. Blocked and deferred work carries activation conditions, not launch prompts. Remove or replace the previous prompt as readiness changes.
 - **Instructions:** reference shared project instructions for ordinary build, validation, preservation, publication and closeout procedures. Include task-specific exceptions, consequential constraints and required acceptance checks that those instructions do not already cover. Prompts point to authoritative records and evidence rather than repeat their bodies or general procedures.
 - **Comments:** use them for significant decisions or new evidence worth retaining, with the reason or consequence. Update the body when that changes the plan. Do not routinely copy previous bodies into comments or post repetitive progress logs. Comments must not be required to discover the current plan.
 
@@ -51,8 +86,8 @@ Completing an authorized merge includes returning the session's checkout to its 
 
 Before reporting completion, closing a child issue, or handing off tracked work, and after changes to scope, prerequisites or accepted continuation source (even after child closure), reconcile the existing records:
 
-1. Replace stale owner content with current status, remaining work, evidence links, validation summary, limits and uncertainty. Preserve task-specific user direction and exceptions. This ownership does not suppress parent coordination updates or create another execution owner.
-2. If a parent exists, reconcile its child table, actual remaining gates and single next ready prompt under the body rules above. Follow the model reference and session-planning requirements for settings. The prompt must work without this conversation: name the project, owner and parent, accepted continuation source, bounded outcome, and authoritative links for essential context, prerequisites and completion criteria. State task-specific constraints or checks and require reconciliation and read-back under this policy before finishing. Reference shared procedures rather than copying them. If no child is ready, replace the prompt with activation conditions. A passing subset does not complete the parent or unblock dependent work whose prerequisites remain unmet.
+1. Replace stale owner content with current status, remaining work, evidence links, validation summary, limits and uncertainty, and keep its `status:*` and `exec:*` labels accurate. Preserve task-specific user direction and exceptions. This ownership does not suppress parent coordination updates or create another execution owner.
+2. If a parent exists, reconcile its child table, actual remaining gates, labels and next-step guidance under the body rules above. Follow the model reference and session-planning requirements when the next ready step is an interactive session: the prompt must work without this conversation, name the project, owner and parent, accepted continuation source, bounded outcome, and authoritative links for essential context, prerequisites and completion criteria, state task-specific constraints or checks, and require reconciliation and read-back under this policy before finishing. Reference shared procedures rather than copying them. When the next ready step is a `status:ready` + `exec:autonomous` child, identify it as ready for autonomous dispatch instead of supplying an interactive launch prompt. If no child is ready, replace the prompt with activation conditions. A passing subset does not complete the parent or unblock dependent work whose prerequisites remain unmet.
 3. Inspect affected dependents in existing issues, plans and handoffs when scope, prerequisites or accepted source changes, including after child closure. Update the facts and links that changed rather than copying the same narrative into every record. Remove obsolete or duplicated prompts; keep children pointing to the parent's current prompt and blocked work to its activation conditions. For Git continuations, identify the latest accepted prerequisite source and verify it contains the required fixes, using an ancestry check such as `git merge-base --is-ancestor <required-fix-commit> <continuation-ref>` where appropriate. For rebased or cherry-picked fixes, verify equivalent changes and link the evidence. Do not assume an unmerged branch is present on main; name the available source and any remaining integration gate.
 4. Publish within existing authority and project exceptions; already-authorized maintenance needs no redundant confirmation. Read back published owner, parent and dependent changes before claiming reconciliation is complete. If access or authority is missing, prepare temporary ready-to-post updates, identify exactly which records and changes remain unpublished, and keep the existing owner authoritative. With no parent, reconcile only affected existing records; with no owner, use a temporary update unless a durable record is requested. Do not create issues from tentative planning.
 
@@ -61,6 +96,19 @@ Preserve explicit project exceptions, including document-owned work records and 
 ## Compact examples
 
 These fictional excerpts illustrate body maintenance, not mandatory templates. Evidence references stand for links to existing records; replace model settings with verified choices when publishing a prompt.
+
+### Autonomous-ready issue (`status:ready`, `exec:autonomous`)
+
+```markdown
+Outcome: Fix CSV export dropping commas inside quoted fields without changing unquoted output.
+Scope exclusions: Do not change TSV export or streaming memory limits.
+Prerequisites: None (base: `main`).
+Context: See `docs/parser.md` and `src/csv_export.py`.
+Automated verification:
+- Add regression tests for quoted commas in `tests/test_csv_export.py`.
+- Full repository test suite passes (`pytest`).
+Human gate: PR review and merge.
+```
 
 ### Active child
 

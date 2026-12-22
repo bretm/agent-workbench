@@ -9,6 +9,7 @@
     "grill-with-docs": {"dependencies": ["grilling"]},
     "wait-what": {"dependencies": []},
     "write-spec": {"dependencies": ["grilling", "plan-sessions"]},
+    "triage-issues": {"dependencies": ["grilling", "write-spec", "plan-sessions"]},
     "playwright-cli": {"dependencies": []},
     "ui-ux-pro-max": {"dependencies": []},
     "design-taste-frontend": {"dependencies": []}

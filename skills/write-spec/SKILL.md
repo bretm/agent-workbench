@@ -51,8 +51,10 @@ Write concrete, observable rules and codebase-grounded plans. Omit optional head
    - **Module and interface boundaries:** Which modules own the change, new or modified types/APIs/state, and how the design fits existing patterns. Prefer deep modules (substantial behavior behind a small, clear interface) over scattering shallow pass-through wrappers across layers.
    - **Trade-offs and risks:** Call out material alternatives considered, failure modes, migration/rollout hazards, or ordering constraints when more than one reasonable path exists.
 4. **Verification plan** — How the implementation will be proven against the Behavior invariants:
+   - **Maximize automated validation:** Prefer deterministic automated tests (unit, integration, CLI, API, or automated browser checks) for every invariant that can be proven mechanically, minimizing required human intervention.
+   - **Separate automated vs. human-led verification:** Explicitly distinguish automated checks that an autonomous worker can run from checks that genuinely require human taste, judgment, or authority (visual/UX/3D polish, gameplay feel, live environment or secrets verification), so downstream planning can isolate autonomous-ready slices from human gates.
    - **Primary testing seam(s):** Name the cleanest existing interface or entrypoint where tests will verify the behavior (preferring high-level public or CLI/API seams over brittle internal mocks).
-   - **Invariant mapping:** Reference the numbered Behavior invariants directly instead of restating them, mapping every invariant to a concrete automated test (naming the target test file or suite) or an explicit manual/browser verification step.
+   - **Invariant mapping:** Reference the numbered Behavior invariants directly instead of restating them, mapping every invariant to a concrete automated test (naming the target test file or suite) or an explicit human/manual verification step.
 
 ## Step 3: Automatic "Goldfish" check (zero-context review)
 
@@ -88,7 +90,8 @@ Follow the shared working agreements' quiet review before saving. Approved specs
 
 ## Related skills
 
+- [triage-issues](../triage-issues/SKILL.md) classifies backlog and incoming issues for readiness and autonomous vs. interactive execution.
 - [grilling](../grilling/SKILL.md) and [grill-with-docs](../grill-with-docs/SKILL.md) stress-test decisions and record domain language before or during spec writing.
-- [plan-sessions](../plan-sessions/SKILL.md) splits the verified spec into bounded interactive sessions with model/effort guidance and a fresh-session launch prompt.
+- [plan-sessions](../plan-sessions/SKILL.md) splits the verified spec into bounded autonomous-ready slices and interactive sessions with verification criteria and launch guidance.
 
 When relevant personal facts or preferences affect this task, use [private context](../../reference/private-context.md). Load only the needed topics; ask about consequential unknowns and save confirmed updates through its tool. Keep personalized profiles and reports private.
