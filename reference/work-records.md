@@ -14,19 +14,27 @@ Read this policy when starting existing tracked work as well as when adopting wo
 
 Use two portable GitHub label groups so humans, interactive sessions and autonomous workers can filter readiness and execution fit at a glance without leaking private infrastructure or tooling names into repositories.
 
-**Readiness (`status:*`, mutually exclusive — every triaged open issue carries exactly one):**
+This table is the single source of truth for the 8 standard labels (exact name, hex color and description):
 
-- `status:triage` — newly filed or unreviewed.
-- `status:needs-refinement` — understood, but still needs grilling, specification or planning before work starts.
-- `status:blocked` — waiting on an unmet prerequisite, dependency or external decision.
-- `status:ready` — outcome, scope boundaries, prerequisites and verification are settled; ready to start.
-- `status:in-progress` — actively claimed (human or autonomous) or awaiting PR review and merge. Remove `status:ready` while active; if work pauses unfinished, return the issue to `status:ready` or `status:blocked`.
+| Label | Color | Description |
+| --- | --- | --- |
+| `status:triage` | `#d4c5f9` | Newly filed or unreviewed |
+| `status:needs-refinement` | `#fbca04` | Needs grilling, specification, or planning before work starts |
+| `status:blocked` | `#d93f0b` | Waiting on an unmet prerequisite, dependency, or external decision |
+| `status:ready` | `#0e8a16` | Outcome, scope boundaries, prerequisites, and verification are settled |
+| `status:in-progress` | `#1d76db` | Actively claimed (human or autonomous) or awaiting PR review and merge |
+| `exec:autonomous` | `#006b75` | Bounded, unambiguous, and verifiable with automated checks end-to-end |
+| `exec:partial` | `#5319e7` | Automatable slice plus human-led work; split before autonomous pickup |
+| `exec:interactive` | `#c5def5` | Human-led work (design, research, grilling, live ops, or manual verification) |
 
-**Execution mode (`exec:*`, mutually exclusive — set once enough is known; may be omitted while unassessed in `status:triage`):**
+**Cardinality and lifecycle rules:**
 
-- `exec:autonomous` — bounded, unambiguous and verifiable with automated checks end-to-end, delivering a verified PR for human review and merge.
-- `exec:partial` — contains an automatable slice alongside human-led work (such as visual/UX/3D taste, exploratory decisions or live infrastructure/secrets steps). Treat `exec:partial` as a triage and planning signal, never an automatic-pickup target: split out the bounded autonomous piece into a `status:ready` + `exec:autonomous` child issue during planning, or submit only that bounded slice explicitly.
-- `exec:interactive` — human-led work (design/UX/3D taste, gameplay feel, open-ended research, architectural grilling, live ops/secrets or manual-only verification).
+- **Readiness (`status:*`, mutually exclusive — every triaged open issue carries exactly one):**
+  - Remove `status:ready` when moving to `status:in-progress`; if work pauses unfinished, return the issue to `status:ready` or `status:blocked`.
+  - Keep `status:in-progress` coarse for both actively claimed work and open PRs awaiting review or merge; linked PR state tracks review and merge directly (no `status:in-review` label).
+  - Keep deferred work closed with a deferred disposition and reactivation conditions as described in [Issue closeout](#issue-closeout), rather than leaving it open under a `status:deferred` label.
+- **Execution mode (`exec:*`, mutually exclusive — at most one; required once triaged beyond unassessed `status:triage`):**
+  - Treat `exec:partial` as a triage and planning signal, never an automatic-pickup target: split out the bounded autonomous piece into a `status:ready` + `exec:autonomous` child issue during planning, or submit only that bounded slice explicitly.
 
 **Autonomous pickup gate and duplicate-execution boundary:**
 
