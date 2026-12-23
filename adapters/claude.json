@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "executable": "claude",
-  "verified_version": "2.1.332",
+  "verified_version": "2.1.354",
   "home_directory": ".claude",
   "home_environment": "CLAUDE_CONFIG_DIR",
   "quiet_prompts": {
