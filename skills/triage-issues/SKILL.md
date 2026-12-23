@@ -14,14 +14,15 @@ Read [the work-record policy](../../reference/work-records.md), repository instr
 
 ## 2. Classify readiness (`status:*`) and execution mode (`exec:*`)
 
-Assign **exactly one** `status:*` label to every triaged open issue, and assign an `exec:*` label once enough is known to classify how the work should run (omit `exec:*` while an issue is still unassessed in `status:triage`):
+Assign **exactly one** `status:*` label to every triaged open issue, and at most one `exec:*` label (`exec:*` is required once triaged beyond unassessed `status:triage`). Use the canonical label names, colors, and descriptions defined in [the work-record policy](../../reference/work-records.md) rather than duplicating or inventing metadata here.
 
 - **Readiness (`status:*`):**
   - `status:triage` — newly filed or unreviewed.
   - `status:needs-refinement` — understood, but still needs [grilling](../grilling/SKILL.md), [write-spec](../write-spec/SKILL.md), or [plan-sessions](../plan-sessions/SKILL.md) before work starts.
   - `status:blocked` — waiting on an unmet prerequisite, dependency, or external decision.
   - `status:ready` — outcome, scope boundaries, prerequisites, and verification are settled; ready to start.
-  - `status:in-progress` — actively claimed (human or autonomous) or awaiting PR review/merge.
+  - `status:in-progress` — actively claimed (human or autonomous) or awaiting PR review/merge. Keep this coarse; linked PR state tracks review and merge (no `status:in-review` label).
+  - **Deferred work:** Do not add a `status:deferred` label. Keep deferred items closed with a deferred disposition and reactivation conditions under [Issue closeout](../../reference/work-records.md).
 - **Execution mode (`exec:*`):**
   - `exec:autonomous` — bounded, unambiguous, and verifiable with automated checks end-to-end (delivering a verified PR for human review and merge). Prefer this for deterministic engineering work (backend logic, APIs, CLI, data/parsers, refactors, deterministic UI plumbing, automated tests).
   - `exec:partial` — contains an automatable slice plus human-led work (such as visual/UX/3D taste, gameplay feel, open-ended decisions, or live infrastructure/secrets steps). Treat `exec:partial` as a triage/planning signal, never an automatic-pickup target; recommend splitting out the autonomous slice with [plan-sessions](../plan-sessions/SKILL.md) before autonomous pickup.
@@ -52,9 +53,10 @@ Unless the user explicitly authorized direct updates up front, present a concise
 
 Once authorized:
 
-1. Create any missing standard labels with clear descriptions and consistent colors.
-2. Update labels so every triaged open issue carries at most one `status:*` and one `exec:*` label, keeping coordinating parents out of `status:ready` + `exec:autonomous`.
-3. Rewrite authorized issue bodies cleanly without stacking historical status blocks or duplicating repo-wide procedures.
-4. Read back the updated labels and issue bodies before reporting triage complete. Remember that GitHub labels convey intent and visibility—an autonomous factory owns preventing duplicate execution.
+1. Create any missing standard labels using the canonical names, hex colors, and descriptions in [the work-record policy](../../reference/work-records.md).
+2. Update labels so every triaged open issue carries exactly one `status:*` and at most one `exec:*` label (with `exec:*` required once triaged beyond unassessed `status:triage`), keeping coordinating parents out of `status:ready` + `exec:autonomous`.
+3. Close deferred items with a deferred disposition and reactivation conditions rather than leaving them open under a deferred label.
+4. Rewrite authorized issue bodies cleanly without stacking historical status blocks or duplicating repo-wide procedures.
+5. Read back the updated labels and issue bodies before reporting triage complete. Remember that GitHub labels convey intent and visibility—an autonomous factory owns preventing duplicate execution.
 
 When relevant personal facts or preferences affect this task, use [private context](../../reference/private-context.md). Load only the needed topics; ask about consequential unknowns and save confirmed updates through its tool. Keep personalized profiles and reports private.
