@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "executable": "codex",
-  "verified_version": "0.179.0",
+  "verified_version": "0.180.0",
   "home_directory": ".codex",
   "home_environment": "CODEX_HOME",
   "quiet_prompts": {

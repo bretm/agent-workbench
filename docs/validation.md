@@ -2,6 +2,10 @@
 
 Dated entries describe checks and policy at the time; they are not current workflow instructions. Use the [work-record policy](../reference/work-records.md) and source skills for current issue and prompt maintenance.
 
+## Codex 0.180.0 reverification
+
+Checked 2026-12-22. Reverified Codex **0.180.0** in a temporary home and disposable Git repository using the staged candidate pin and real `codex` binary (`--harness codex --status-line --quiet-prompts`). Installer validation, preview (zero writes), install, check, uninstall, reinstall and check passed with zero conflicts. Codex app-server `skills/list` discovered all ten workbench skills once and enabled at user scope with zero errors alongside six bundled system skills. Offline `codex execpolicy check` returned `allow` for `git status` and no match for `git push`. Note: `codex --strict-config features list` is not supported by Codex 0.180.0, so `--strict-config` key validation was not run. No inference or credential changes were requested. These probes establish installer, discovery and execpolicy compatibility, not runtime instruction obedience.
+
 ## Terminal hygiene guidance and cross-client permission baseline
 
 Checked 2026-12-18. Added a concise `Terminal and Git hygiene` section with synthetic bad-to-good examples to `agreements/working.md`, documented the shared read-only vs. ask baseline, doc-verified opt-in rule syntax, and linked-worktree sandbox caveat in [adapters](adapters.md#shell-permission-baseline-and-linked-worktrees), and added a brief cross-reference in [installer](installer.md#select-assistants-and-projects). No installer code, default command allowlists, or sandbox settings were changed.
