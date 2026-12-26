@@ -1,6 +1,6 @@
 {
   "complete": true,
-  "fetched_at": "2026-12-24T14:00:35.696411+00:00",
+  "fetched_at": "2026-12-26T13:21:17.915064+00:00",
   "models": [
     {
       "active_parameters_billion": null,
@@ -4808,6 +4808,29 @@
       "release_date": "2026-12-05",
       "slug": "ling-3-2-flash",
       "weights_url": "https://huggingface.co/inclusionAI/Ling-3.2-flash"
+    },
+    {
+      "active_parameters_billion": 25,
+      "context_tokens": 1048576,
+      "cost_per_task": null,
+      "creator": "InclusionAI",
+      "deprecated": false,
+      "estimated_score": false,
+      "hallucination_rate": 0.20768064679130874,
+      "id": "883e83b3-b4f0-4045-9f0b-5a98405cb38e",
+      "input_price": null,
+      "intelligence": 41.1036552121003,
+      "license": "MIT",
+      "name": "Ling 3.3 Flash",
+      "omniscience": 20.333333333333332,
+      "omniscience_accuracy": 0.3403333333333333,
+      "open_weights": true,
+      "output_price": null,
+      "parameters_billion": 560,
+      "release": "ling-3-3-flash",
+      "release_date": "2026-12-25",
+      "slug": "ling-3-3-flash",
+      "weights_url": "https://huggingface.co/inclusionAI/Ling-3.3-flash"
     },
     {
       "active_parameters_billion": 25,

@@ -3,7 +3,7 @@
 <!-- artificial-analysis:begin -->
 ## Public model evidence
 
-Catalog checked 2026-12-24. Source: [Artificial Analysis](https://artificialanalysis.ai/models) and its [public leaderboard](https://artificialanalysis.ai/leaderboards/models). This sanitized public snapshot covers 314 public leaderboard records, including 257 current records from OpenAI, Anthropic, Google or open-weight creators. Models absent from that catalog are outside this snapshot.
+Catalog checked 2026-12-26. Source: [Artificial Analysis](https://artificialanalysis.ai/models) and its [public leaderboard](https://artificialanalysis.ai/leaderboards/models). This sanitized public snapshot covers 315 public leaderboard records, including 258 current records from OpenAI, Anthropic, Google or open-weight creators. Models absent from that catalog are outside this snapshot.
 
 Only public benchmark evidence is included here. Personal hardware profiles, provider accounts, subscriptions, and quota preferences remain private and outside Git. The Intelligence Index measures broad benchmark performance; it does not establish coding-agent reliability, client support or account access. AA-Omniscience (-100 to 100, higher is better) and Hallucination rate (lower is better; wrong guesses on knowledge gaps instead of abstaining) measure factual reliability—weigh them alongside Intelligence Index when a task relies on recall, research, spec verification, or prose accuracy rather than compiler or test checks. Evaluated settings in model names are benchmark variants, not verified launch identifiers or supported effort settings.
 
@@ -32,11 +32,12 @@ API benchmark prices are comparison evidence. They do not estimate subscription 
 
 ### Open-weight model candidates
 
-154 current open-weight release(s), one highest-scoring evaluated variant per release, ordered by Intelligence Index; unscored models follow scored models. No hardware profile is applied in this public snapshot; combine with a private profile locally to estimate weight memory.
+155 current open-weight release(s), one highest-scoring evaluated variant per release, ordered by Intelligence Index; unscored models follow scored models. No hardware profile is applied in this public snapshot; combine with a private profile locally to estimate weight memory.
 
 | Evaluated model | Creator | Total B params | Active B params | Intelligence Index | AA-Omniscience | Hallucination rate | License |
 |---|---|---:|---:|---:|---:|---:|---|
 | [Kimi K3.1 Pro (Max)](https://artificialanalysis.ai/models/kimi-k3-1-pro) | Kimi | 2,800.0 | 104.0 | 43.2 | 29.9 | 37.3% | Kimi K3.1-Pro Licence |
+| [Ling 3.3 Flash](https://artificialanalysis.ai/models/ling-3-3-flash) | InclusionAI | 560.0 | 25.0 | 41.1 | 20.3 | 20.8% | MIT |
 | [DeepSeek V4.1 Flash 1214 (Max)](https://artificialanalysis.ai/models/deepseek-v4-1-flash) | DeepSeek | 552.0 | 16.0 | 39.6 | -0.5 | 64.2% | MIT |
 | [GLM-5.4 (Max)](https://artificialanalysis.ai/models/glm-5-4) | Z.ai | 754.0 | 40.0 | 37.2 | 17.2 | 11.9% | GLM-5.4 License |
 | [Mistral 5 Flash (Max)](https://artificialanalysis.ai/models/mistral-5-0-flash) | Mistral | 422.0 | 24.0 | 36.7 | 8.2 | 45.1% | Mistral 5 Ecosystem Open Weight License |

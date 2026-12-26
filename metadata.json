@@ -1,14 +1,14 @@
 {
-  "catalog_date": "2026-12-24",
-  "content_digest": "sha256:13be21b74604e993392b2c4ddbbe001292e9cbd576accad1355e34a929ded61b",
-  "fetched_at": "2026-12-24T14:00:35.696411+00:00",
+  "catalog_date": "2026-12-26",
+  "content_digest": "sha256:aab5303929cf54b35432abd38adcab3aa066be04cf78adf029fdd18f68fc0479",
+  "fetched_at": "2026-12-26T13:21:17.915064+00:00",
   "files": [
     "model-guidance.md",
     "models.md",
     "snapshot.json"
   ],
-  "in_scope_count": 257,
-  "model_count": 314,
+  "in_scope_count": 258,
+  "model_count": 315,
   "schema": 1,
   "source": "https://artificialanalysis.ai/models",
   "source_commit": "721ef0aef7e5d3d2af91ae97a6d9a2c61ba35546"
