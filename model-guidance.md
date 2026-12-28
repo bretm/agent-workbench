@@ -3,7 +3,7 @@
 <!-- artificial-analysis:begin -->
 ## Public model evidence
 
-Catalog checked 2026-12-26. Source: [Artificial Analysis](https://artificialanalysis.ai/models) and its [public leaderboard](https://artificialanalysis.ai/leaderboards/models). This sanitized public snapshot covers 315 public leaderboard records, including 258 current records from OpenAI, Anthropic, Google or open-weight creators. Models absent from that catalog are outside this snapshot.
+Catalog checked 2026-12-28. Source: [Artificial Analysis](https://artificialanalysis.ai/models) and its [public leaderboard](https://artificialanalysis.ai/leaderboards/models). This sanitized public snapshot covers 315 public leaderboard records, including 258 current records from OpenAI, Anthropic, Google or open-weight creators. Models absent from that catalog are outside this snapshot.
 
 Only public benchmark evidence is included here. Personal hardware profiles, provider accounts, subscriptions, and quota preferences remain private and outside Git. The Intelligence Index measures broad benchmark performance; it does not establish coding-agent reliability, client support or account access. AA-Omniscience (-100 to 100, higher is better) and Hallucination rate (lower is better; wrong guesses on knowledge gaps instead of abstaining) measure factual reliability—weigh them alongside Intelligence Index when a task relies on recall, research, spec verification, or prose accuracy rather than compiler or test checks. Evaluated settings in model names are benchmark variants, not verified launch identifiers or supported effort settings.
 
@@ -23,7 +23,7 @@ Each provider lists its five most recent dated releases, plus its strongest eval
 | Anthropic | [Claude Fable 5.2 (Max, Default Fallback)](https://artificialanalysis.ai/models/claude-fable-5-2) | 2026-11-09 | 61.9 | 66.8 | 59.3% | 32.671 | 8.00 / 40.00 |
 | Anthropic | [Claude Haiku 5.5 (Max)](https://artificialanalysis.ai/models/claude-haiku-5-5) | 2026-10-07 | 34.2 | 12.3 | 34.2% | 2.275 | 0.10 / 0.50 |
 | Google | [Gemini Helium (Xhigh)](https://artificialanalysis.ai/models/gemini-helium) | 2026-12-18 | 55.3 | 48.0 | 18.1% | 3.798 | 1.50 / 7.50 |
-| Google | [Gemini 4 Neon (Xhigh)](https://artificialanalysis.ai/models/gemini-4-neon) | 2026-11-18 | 59.4 | 54.8 | 14.4% | 7.544 | 3.00 / 15.00 |
+| Google | [Gemini 4 Neon (Xhigh)](https://artificialanalysis.ai/models/gemini-4-neon) | 2026-11-18 | 59.4 | 54.8 | 14.4% | 10.810 | 3.00 / 15.00 |
 | Google | [Gemini 4 Hydrogen (Xhigh)](https://artificialanalysis.ai/models/gemini-4-hydrogen) | 2026-11-12 | 50.9 | 46.3 | 8.5% | 3.741 | 1.50 / 7.50 |
 | Google | [Gemini 4 Carbon (High)](https://artificialanalysis.ai/models/gemini-4-carbon) | 2026-10-28 | 55.3 | 53.5 | 11.4% | 8.746 | 4.00 / 20.00 |
 | Google | [Gemini 4 Argon (Medium)](https://artificialanalysis.ai/models/gemini-4-argon-medium) | 2026-09-30 | — | 41.1 | 15.4% | — | 4.00 / 20.00 |

@@ -1,6 +1,6 @@
 {
   "complete": true,
-  "fetched_at": "2026-12-26T13:21:17.915064+00:00",
+  "fetched_at": "2026-12-28T16:52:48.064275+00:00",
   "models": [
     {
       "active_parameters_billion": null,
@@ -1891,7 +1891,7 @@
     {
       "active_parameters_billion": 14,
       "context_tokens": 1024000,
-      "cost_per_task": 1.15384897440872,
+      "cost_per_task": 0.7853616962612058,
       "creator": "Baidu",
       "deprecated": false,
       "estimated_score": false,
@@ -2466,7 +2466,7 @@
     {
       "active_parameters_billion": null,
       "context_tokens": 1000000,
-      "cost_per_task": 7.544093036382087,
+      "cost_per_task": 10.809636799319719,
       "creator": "Google",
       "deprecated": false,
       "estimated_score": false,
@@ -2535,7 +2535,7 @@
     {
       "active_parameters_billion": null,
       "context_tokens": 1000000,
-      "cost_per_task": 2.1792960661412897,
+      "cost_per_task": 3.5805442952239996,
       "creator": "Google",
       "deprecated": false,
       "estimated_score": false,
@@ -2604,7 +2604,7 @@
     {
       "active_parameters_billion": null,
       "context_tokens": 1000000,
-      "cost_per_task": 0.2093064343202253,
+      "cost_per_task": 0.26505727248704053,
       "creator": "Google",
       "deprecated": false,
       "estimated_score": false,
@@ -2650,7 +2650,7 @@
     {
       "active_parameters_billion": null,
       "context_tokens": 1000000,
-      "cost_per_task": 0.14992334719473382,
+      "cost_per_task": 0.17675220605663802,
       "creator": "Google",
       "deprecated": false,
       "estimated_score": false,
@@ -2926,7 +2926,7 @@
     {
       "active_parameters_billion": 18,
       "context_tokens": 1000000,
-      "cost_per_task": 0.8080643187969901,
+      "cost_per_task": 1.25523963888213,
       "creator": "Z.ai",
       "deprecated": false,
       "estimated_score": false,
@@ -2949,7 +2949,7 @@
     {
       "active_parameters_billion": 40,
       "context_tokens": 1000000,
-      "cost_per_task": 6.573412508875547,
+      "cost_per_task": 9.249239360563449,
       "creator": "Z.ai",
       "deprecated": false,
       "estimated_score": false,
@@ -2995,7 +2995,7 @@
     {
       "active_parameters_billion": 40,
       "context_tokens": 1000000,
-      "cost_per_task": 3.428590556072309,
+      "cost_per_task": 8.417224186098247,
       "creator": "Z.ai",
       "deprecated": false,
       "estimated_score": false,
@@ -4789,7 +4789,7 @@
     {
       "active_parameters_billion": 25,
       "context_tokens": 1048576,
-      "cost_per_task": 4.060897496997666,
+      "cost_per_task": 6.254458152486466,
       "creator": "InclusionAI",
       "deprecated": false,
       "estimated_score": false,
@@ -5410,7 +5410,7 @@
     {
       "active_parameters_billion": 52,
       "context_tokens": 1000000,
-      "cost_per_task": 2.7715834060577045,
+      "cost_per_task": 1.7885600364519694,
       "creator": "Mistral",
       "deprecated": false,
       "estimated_score": false,
@@ -5847,7 +5847,7 @@
     {
       "active_parameters_billion": 12,
       "context_tokens": 1000000,
-      "cost_per_task": 0.8784209068694265,
+      "cost_per_task": 0.7025239523397507,
       "creator": "NVIDIA",
       "deprecated": false,
       "estimated_score": false,
@@ -6767,7 +6767,7 @@
     {
       "active_parameters_billion": 3,
       "context_tokens": 983616,
-      "cost_per_task": 0.688185489113255,
+      "cost_per_task": 0.24059131378639553,
       "creator": "Alibaba",
       "deprecated": false,
       "estimated_score": false,
@@ -6836,7 +6836,7 @@
     {
       "active_parameters_billion": 3,
       "context_tokens": 983616,
-      "cost_per_task": 0.9310505176068025,
+      "cost_per_task": 0.24968201524606176,
       "creator": "Alibaba",
       "deprecated": false,
       "estimated_score": false,
@@ -6859,7 +6859,7 @@
     {
       "active_parameters_billion": null,
       "context_tokens": 983616,
-      "cost_per_task": 3.649755797589678,
+      "cost_per_task": 2.38276618713273,
       "creator": "Alibaba",
       "deprecated": false,
       "estimated_score": false,
@@ -6905,7 +6905,7 @@
     {
       "active_parameters_billion": 23,
       "context_tokens": 1048576,
-      "cost_per_task": 0.501297745044219,
+      "cost_per_task": 0.38510427567789,
       "creator": "Reflection",
       "deprecated": false,
       "estimated_score": false,

@@ -1,7 +1,7 @@
 {
-  "catalog_date": "2026-12-26",
-  "content_digest": "sha256:aab5303929cf54b35432abd38adcab3aa066be04cf78adf029fdd18f68fc0479",
-  "fetched_at": "2026-12-26T13:21:17.915064+00:00",
+  "catalog_date": "2026-12-28",
+  "content_digest": "sha256:4d7f24de2d3f1c72a46238d95dd3459af3ebffe2dacb85ec9c4250609b7b0dec",
+  "fetched_at": "2026-12-28T16:52:48.064275+00:00",
   "files": [
     "model-guidance.md",
     "models.md",
