@@ -7,7 +7,7 @@ An adapter is a JSON file in `adapters/`, selected by `workbench.json`:
 | Field | Meaning |
 |---|---|
 | `schema` | Currently 1 |
-| `executable`, `verified_version` | Read-only `--version` probe and exact verified version |
+| `executable`, `verified_version` | Read-only `--version` probe and minimum verified version (same-major floor) |
 | `home_directory`, `home_environment` | Default harness home relative to user home; supported environment override, or null when none is verified |
 | `instruction_file` | Persistent global instruction file relative to harness home |
 | `skill_scope`, `skill_directory` | `user` or `harness` root plus native relative skill path |
@@ -153,6 +153,6 @@ The Codex contract also declares its plugin cache and verified TOML skill-contro
 2. Add adapter data and a manifest entry. Use native global discovery if supported; do not duplicate personal workflow into projects unnecessarily.
 3. Populate model capability/access evidence in the shared reference, keeping preference separate.
 4. Exercise isolated bootstrap, adding the harness, conflicts, discovery and removal. Run representative prompts only when existing access permits; record behavioral limits separately.
-5. Revalidate before changing `verified_version`. Exact version gating deliberately avoids extrapolating current docs to old CLIs or claiming unknown newer compatibility.
+5. Revalidate before raising `verified_version`. Same-major floor gating blocks older, unparseable and newer major CLIs while allowing newer minor/patch releases with a note so routine client updates do not block workbench installs.
 
 Pi is not implemented. Autonomous orchestrators are outside this contract.
