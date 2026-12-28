@@ -38,7 +38,7 @@ python3 awb.py install --apply
 python3 awb.py check
 ```
 
-It adds the skills and working agreements to your assistants' configuration. It checks their versions and stops if a version hasn't been verified; see [tested versions and limitations](docs/validation.md).
+It adds the skills and working agreements to your assistants' configuration. It checks their versions and stops on older, unparseable or newer major releases; newer same-major releases print a note. See [tested versions and limitations](docs/validation.md).
 
 Start a new assistant session and try “Triage open issues in this repo,” “Write a spec for this change,” or “Split this work into sessions.” Browser checks need [Playwright CLI installed separately](docs/installer.md#optional-browser-tools).
 

@@ -625,9 +625,19 @@ def installation(source, home, state_dir, state, config, harnesses, repos, homes
                 version = result.stdout.strip()
                 plan.next.setdefault('harness_versions', {})[name] = version
                 plan.messages.append(f'HARNESS {name}: {version}')
-                found_version = re.search(r'\b[0-9]+\.[0-9]+\.[0-9]+\b', version)
-                if not found_version or found_version[0] != a['verified_version']:
+                found_match = re.search(r'\b([0-9]+)\.([0-9]+)\.([0-9]+)\b', version)
+                verified_match = re.fullmatch(r'([0-9]+)\.([0-9]+)\.([0-9]+)', a['verified_version'])
+                if not found_match or not verified_match:
                     plan.conflicts.append(f'{name}: adapter verified on {a["verified_version"]}, found {version}; re-verify and update adapter before applying')
+                else:
+                    found_tuple = tuple(int(part) for part in found_match.groups())
+                    verified_tuple = tuple(int(part) for part in verified_match.groups())
+                    if found_tuple < verified_tuple:
+                        plan.conflicts.append(f'{name}: adapter verified on {a["verified_version"]}, found older {version}; upgrade client or re-verify before applying')
+                    elif found_tuple[0] > verified_tuple[0]:
+                        plan.conflicts.append(f'{name}: adapter verified on {a["verified_version"]}, found newer major {version}; re-verify and update adapter before applying')
+                    elif found_tuple > verified_tuple:
+                        plan.messages.append(f'NOTE {name}: adapter verified on {a["verified_version"]}, running newer {version} (same major; re-verify when convenient)')
         for shadow in a['shadow_files']:
             p = harness_home / shadow
             value = plan.current(p)

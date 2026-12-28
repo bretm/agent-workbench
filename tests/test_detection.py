@@ -92,6 +92,32 @@ class DetectionTests(unittest.TestCase):
         self.assertIn('antigravity: adapter verified on', output)
         self.assertEqual(before, self.tree(self.home))
 
+    def test_newer_same_major_allows_with_note_while_older_and_unparseable_block(self):
+        self.available('codex', 'claude', 'antigravity')
+        verified = [int(p) for p in self.versions['antigravity'].split('.')]
+        newer_patch = f'{verified[0]}.{verified[1]}.{verified[2] + 1}'
+        newer_minor = f'{verified[0]}.{verified[1] + 1}.0'
+        (self.bin / 'agy').write_text(f'#!/bin/sh\nprintf "{newer_patch}\\n"\n')
+        code, output = self.cli('install', '--apply')
+        self.assertEqual(code, 0, output)
+        self.assertIn(f'NOTE antigravity: adapter verified on {self.versions["antigravity"]}, running newer {newer_patch}', output)
+        self.assertEqual(self.cli('check')[0], 0)
+
+        (self.bin / 'agy').write_text(f'#!/bin/sh\nprintf "{newer_minor}\\n"\n')
+        code, output = self.cli('check')
+        self.assertEqual(code, 0, output)
+        self.assertIn(f'running newer {newer_minor}', output)
+
+        (self.bin / 'agy').write_text('#!/bin/sh\nprintf "dev build\\n"\n')
+        code, output = self.cli('update', '--apply')
+        self.assertEqual(code, 2, output)
+        self.assertIn('antigravity: adapter verified on', output)
+
+        (self.bin / 'agy').write_text('#!/bin/sh\nprintf "0.0.1\\n"\n')
+        code, output = self.cli('update', '--apply')
+        self.assertEqual(code, 2, output)
+        self.assertIn('found older 0.0.1', output)
+
     def test_recorded_targets_do_not_expand_when_new_clients_appear(self):
         self.available('codex')
         self.assertEqual(self.cli('install', '--apply')[0], 0)
