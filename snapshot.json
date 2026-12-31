@@ -1,6 +1,6 @@
 {
   "complete": true,
-  "fetched_at": "2026-12-29T15:10:01.714483+00:00",
+  "fetched_at": "2026-12-31T14:40:51.640964+00:00",
   "models": [
     {
       "active_parameters_billion": null,
@@ -97,7 +97,7 @@
     {
       "active_parameters_billion": null,
       "context_tokens": 1048576,
-      "cost_per_task": 0.3475682468567911,
+      "cost_per_task": 0.24064102986755798,
       "creator": "Kimi",
       "deprecated": false,
       "estimated_score": false,
@@ -281,7 +281,7 @@
     {
       "active_parameters_billion": null,
       "context_tokens": 500000,
-      "cost_per_task": 4.37789523687117,
+      "cost_per_task": 4.2752758771454324,
       "creator": "SpaceXAI",
       "deprecated": false,
       "estimated_score": false,
@@ -304,7 +304,7 @@
     {
       "active_parameters_billion": null,
       "context_tokens": 500000,
-      "cost_per_task": 13.132143712540891,
+      "cost_per_task": 11.60413641768674,
       "creator": "SpaceXAI",
       "deprecated": false,
       "estimated_score": false,
@@ -672,7 +672,7 @@
     {
       "active_parameters_billion": null,
       "context_tokens": 1048576,
-      "cost_per_task": 0.5850405442979496,
+      "cost_per_task": 0.4029256957117717,
       "creator": "Kimi",
       "deprecated": false,
       "estimated_score": false,
@@ -833,7 +833,7 @@
     {
       "active_parameters_billion": null,
       "context_tokens": 1048576,
-      "cost_per_task": 0.7998951434622843,
+      "cost_per_task": 0.5511326473488002,
       "creator": "Kimi",
       "deprecated": false,
       "estimated_score": false,
@@ -856,7 +856,7 @@
     {
       "active_parameters_billion": null,
       "context_tokens": 1048576,
-      "cost_per_task": 1.6388613807429588,
+      "cost_per_task": 1.132996881839423,
       "creator": "Kimi",
       "deprecated": false,
       "estimated_score": false,
@@ -1109,7 +1109,7 @@
     {
       "active_parameters_billion": null,
       "context_tokens": 1048576,
-      "cost_per_task": 0.963994163635046,
+      "cost_per_task": 0.6680663233758867,
       "creator": "Kimi",
       "deprecated": false,
       "estimated_score": false,
@@ -2443,7 +2443,7 @@
     {
       "active_parameters_billion": null,
       "context_tokens": 1000000,
-      "cost_per_task": 8.746133994511503,
+      "cost_per_task": 8.735862116556708,
       "creator": "Google",
       "deprecated": false,
       "estimated_score": false,
@@ -2466,7 +2466,7 @@
     {
       "active_parameters_billion": null,
       "context_tokens": 1000000,
-      "cost_per_task": 8.050356256834489,
+      "cost_per_task": 8.046262445625027,
       "creator": "Google",
       "deprecated": false,
       "estimated_score": false,
@@ -2489,7 +2489,7 @@
     {
       "active_parameters_billion": null,
       "context_tokens": 1000000,
-      "cost_per_task": 7.446190836291928,
+      "cost_per_task": 7.4421862581507305,
       "creator": "Google",
       "deprecated": false,
       "estimated_score": false,
@@ -2512,7 +2512,7 @@
     {
       "active_parameters_billion": null,
       "context_tokens": 1000000,
-      "cost_per_task": 3.740931247150362,
+      "cost_per_task": 3.719704961823954,
       "creator": "Google",
       "deprecated": false,
       "estimated_score": false,
@@ -2535,7 +2535,7 @@
     {
       "active_parameters_billion": null,
       "context_tokens": 1000000,
-      "cost_per_task": 2.1888273418462068,
+      "cost_per_task": 2.1853478474236065,
       "creator": "Google",
       "deprecated": false,
       "estimated_score": false,
@@ -2581,7 +2581,7 @@
     {
       "active_parameters_billion": null,
       "context_tokens": 1000000,
-      "cost_per_task": 0.9497006705232149,
+      "cost_per_task": 0.9494169223396873,
       "creator": "Google",
       "deprecated": false,
       "estimated_score": false,
@@ -2604,7 +2604,7 @@
     {
       "active_parameters_billion": null,
       "context_tokens": 1000000,
-      "cost_per_task": 10.809636799319719,
+      "cost_per_task": 10.790864736849727,
       "creator": "Google",
       "deprecated": false,
       "estimated_score": false,
@@ -2627,7 +2627,7 @@
     {
       "active_parameters_billion": null,
       "context_tokens": 1000000,
-      "cost_per_task": 4.3636853556481725,
+      "cost_per_task": 4.360524651221045,
       "creator": "Google",
       "deprecated": false,
       "estimated_score": false,
@@ -2650,7 +2650,7 @@
     {
       "active_parameters_billion": null,
       "context_tokens": 1000000,
-      "cost_per_task": 1.0164353217586686,
+      "cost_per_task": 1.0164350756996792,
       "creator": "Google",
       "deprecated": false,
       "estimated_score": false,
@@ -2673,7 +2673,7 @@
     {
       "active_parameters_billion": null,
       "context_tokens": 1000000,
-      "cost_per_task": 3.5805442952239996,
+      "cost_per_task": 3.5803889426412505,
       "creator": "Google",
       "deprecated": false,
       "estimated_score": false,
@@ -2696,7 +2696,7 @@
     {
       "active_parameters_billion": null,
       "context_tokens": 1000000,
-      "cost_per_task": 3.798397103544624,
+      "cost_per_task": 3.776938912132903,
       "creator": "Google",
       "deprecated": false,
       "estimated_score": false,
@@ -2719,7 +2719,7 @@
     {
       "active_parameters_billion": null,
       "context_tokens": 1000000,
-      "cost_per_task": 2.251174174930164,
+      "cost_per_task": 2.2506845850882318,
       "creator": "Google",
       "deprecated": false,
       "estimated_score": false,
@@ -3478,7 +3478,7 @@
     {
       "active_parameters_billion": null,
       "context_tokens": 1000000,
-      "cost_per_task": 8.705127900525158,
+      "cost_per_task": 9.327262286781416,
       "creator": "OpenAI",
       "deprecated": false,
       "estimated_score": false,
@@ -3501,7 +3501,7 @@
     {
       "active_parameters_billion": null,
       "context_tokens": 1000000,
-      "cost_per_task": 2.3933678368937565,
+      "cost_per_task": 2.4008647229577886,
       "creator": "OpenAI",
       "deprecated": false,
       "estimated_score": false,
@@ -3570,7 +3570,7 @@
     {
       "active_parameters_billion": null,
       "context_tokens": 1000000,
-      "cost_per_task": 30.52837459339674,
+      "cost_per_task": 32.17721620881527,
       "creator": "OpenAI",
       "deprecated": false,
       "estimated_score": false,
@@ -3593,7 +3593,7 @@
     {
       "active_parameters_billion": null,
       "context_tokens": 1000000,
-      "cost_per_task": 3.3755261975051627,
+      "cost_per_task": 3.3878538802251743,
       "creator": "OpenAI",
       "deprecated": false,
       "estimated_score": false,
@@ -4053,7 +4053,7 @@
     {
       "active_parameters_billion": null,
       "context_tokens": 500000,
-      "cost_per_task": 16.07420288410139,
+      "cost_per_task": 14.481636274606574,
       "creator": "SpaceXAI",
       "deprecated": false,
       "estimated_score": false,
@@ -7361,6 +7361,29 @@
       "release_date": "2026-04-01",
       "slug": "trinity-large-thinking",
       "weights_url": "https://huggingface.co/arcee-ai/Trinity-Large-Thinking"
+    },
+    {
+      "active_parameters_billion": 17,
+      "context_tokens": 1000000,
+      "cost_per_task": null,
+      "creator": "China Telecom AI",
+      "deprecated": false,
+      "estimated_score": false,
+      "hallucination_rate": 0.453416149068323,
+      "id": "f9c14b37-4c59-403e-8eb8-c5574b191cbc",
+      "input_price": null,
+      "intelligence": 32.627147510915,
+      "license": "Apache 2.0",
+      "name": "Xing4.1-flash",
+      "omniscience": 14.2,
+      "omniscience_accuracy": 0.4096666666666667,
+      "open_weights": true,
+      "output_price": null,
+      "parameters_billion": 285,
+      "release": "xing4-1-flash",
+      "release_date": "2026-12-30",
+      "slug": "xing4-1-flash",
+      "weights_url": "https://huggingface.co/XingChen-AGI/Xing4.1-Flash"
     }
   ],
   "schema": 1,
