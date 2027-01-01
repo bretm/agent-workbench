@@ -3,7 +3,7 @@
 <!-- artificial-analysis:begin -->
 ## Public model evidence
 
-Catalog checked 2026-12-31. Source: [Artificial Analysis](https://artificialanalysis.ai/models) and its [public leaderboard](https://artificialanalysis.ai/leaderboards/models). This sanitized public snapshot covers 321 public leaderboard records, including 260 current records from OpenAI, Anthropic, Google or open-weight creators. Models absent from that catalog are outside this snapshot.
+Catalog checked 2027-01-01. Source: [Artificial Analysis](https://artificialanalysis.ai/models) and its [public leaderboard](https://artificialanalysis.ai/leaderboards/models). This sanitized public snapshot covers 322 public leaderboard records, including 260 current records from OpenAI, Anthropic, Google or open-weight creators. Models absent from that catalog are outside this snapshot.
 
 Only public benchmark evidence is included here. Personal hardware profiles, provider accounts, subscriptions, and quota preferences remain private and outside Git. The Intelligence Index measures broad benchmark performance; it does not establish coding-agent reliability, client support or account access. AA-Omniscience (-100 to 100, higher is better) and Hallucination rate (lower is better; wrong guesses on knowledge gaps instead of abstaining) measure factual reliability—weigh them alongside Intelligence Index when a task relies on recall, research, spec verification, or prose accuracy rather than compiler or test checks. Evaluated settings in model names are benchmark variants, not verified launch identifiers or supported effort settings.
 
@@ -43,7 +43,7 @@ API benchmark prices are comparison evidence. They do not estimate subscription 
 | [Mistral 5 Flash (Max)](https://artificialanalysis.ai/models/mistral-5-0-flash) | Mistral | 422.0 | 24.0 | 36.7 | 8.2 | 45.1% | Mistral 5 Ecosystem Open Weight License |
 | [Amazon Ergo](https://artificialanalysis.ai/models/amazon-ergo) | Amazon | 1,100.0 | 55.0 | 35.1 | 19.1 | 22.6% | Amazon Ergo Open Weight License |
 | [Mistral 5 Nano (Max)](https://artificialanalysis.ai/models/mistral-5-0-nano) | Mistral | 95.0 | 7.0 | 33.5 | 5.5 | 17.6% | Mistral 5 Ecosystem Open Weight License |
-| [Xing4.1-flash](https://artificialanalysis.ai/models/xing4-1-flash) | China Telecom AI | 285.0 | 17.0 | 32.6 | 14.2 | 45.3% | Apache 2.0 |
+| [Xing4.1-Flash](https://artificialanalysis.ai/models/xing4-1-flash) | China Telecom AI | 285.0 | 17.0 | 32.6 | 14.2 | 45.3% | Apache 2.0 |
 | [Tencent Hy4](https://artificialanalysis.ai/models/tencent-hy4) | Tencent | 774.0 | 50.2 | 32.2 | 5.4 | 89.1% | Tencent Hy License |
 | [Muse Glimmer 1.5 (Xhigh)](https://artificialanalysis.ai/models/muse-glimmer-1-5) | Meta | 30.0 | — | 31.0 | -5.9 | 33.9% | Apache 2.0 |
 | [ERNIE 5.5 Flash Preview](https://artificialanalysis.ai/models/ernie-5-5-flash) | Baidu | 280.0 | 14.0 | 28.9 | 5.8 | 42.8% | Apache 2.0 |
