@@ -46,7 +46,7 @@ For interface work, try “Use UI UX Pro Max to review this app's navigation and
 
 ## Make it yours
 
-Edit [working agreements](agreements/working.md) for your everyday preferences, [skills](skills/) for individual workflows, and [workbench.json](workbench.json) to choose which skills to install. Keep private project details and machine settings in local, uncommitted files.
+Edit [working agreements](agreements/working.md) for your everyday preferences, [skills](skills/) for individual workflows, and [workbench.json](workbench.json) to choose which skills to install. Read [authoring rules](docs/authoring-rules.md) before tightening agreements so new rules hold up across long sessions and context compactions. Keep private project details and machine settings in local, uncommitted files.
 
 After changing your copy or pulling updates, preview and apply them:
 
